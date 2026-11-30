@@ -47,12 +47,12 @@ export const config = {
     /** Si defini, les commandes sont deployees sur ce serveur uniquement (instantane). */
     devGuildId: process.env.DISCORD_DEV_GUILD_ID || null,
     /**
-     * Deploie les slash commands au demarrage. Pratique sur un PaaS ou lancer une
-     * commande one-shot est penible. Laisse a false par defaut : Discord limite la
-     * creation de commandes globales a 200/jour, et un conteneur qui redemarre en
-     * boucle epuiserait ce quota.
+     * Synchronise les slash commands au demarrage : elles ne sont reenregistrees
+     * que si leurs definitions ont change (voir bot/command-sync.ts), ce qui
+     * protege le quota Discord de 200 creations/jour meme si le conteneur
+     * redemarre en boucle. Actif par defaut, `false` pour le couper.
      */
-    deployOnBoot: process.env.DEPLOY_COMMANDS_ON_BOOT === 'true',
+    syncOnBoot: process.env.SYNC_COMMANDS_ON_BOOT !== 'false',
   },
 
   http: {
