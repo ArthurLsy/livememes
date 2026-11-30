@@ -22,13 +22,19 @@ Quand l'utilisateur decrit un bug ou une feature, Claude fait **tout** le circui
 jusqu'au bout. L'utilisateur ne fait rien, a part installer la mise a jour sur son
 client. Ne pas s'arreter en route pour demander de publier, merger ou taguer.
 
-1. **Ticket** : `gh issue create` (titre + cause + correctif prevu).
+1. **Ticket** : `gh issue create` (titre + cause + correctif prevu). **Chaque**
+   feature ou bug a son issue, sans exception, et elle est ajoutee aussitot au
+   GitHub Project lie au depot (voir "Suivi dans le GitHub Project" plus bas),
+   statut **Todo**.
 2. **Branche** : `fix/<n>-<sujet>` ou `feat/<n>-<sujet>` depuis `main` a jour.
+   Passer l'issue en **In Progress** dans le Project.
 3. **Code** : le correctif, puis `npm run typecheck` et `npm test` si Node est
    installe (sinon le dire). Commit avec `(#<n>)` dans le titre et `Fixes #<n>`
    dans le corps.
 4. **Pull request** : `gh pr create`, attendre la CI (`gh pr checks --watch`),
-   puis `gh pr merge --merge --delete-branch`. Le push sur `main` declenche le
+   puis `gh pr merge --merge --delete-branch`. Pendant l'attente de la CI,
+   l'issue est en **In Review** (si le Project a cette colonne, sinon elle reste
+   en In Progress). Le push sur `main` declenche le
    deploiement auto du **backend** sur Coolify.
 5. **Version** : branche `release/vX.Y.Z`, monter la version dans `package.json`,
    `packages/desktop/package.json` et `package-lock.json` (3 occurrences), ajouter
@@ -40,11 +46,32 @@ client. Ne pas s'arreter en route pour demander de publier, merger ou taguer.
    l'auto-update. Attendre la fin du workflow (`gh run watch <id> --exit-status`),
    verifier les binaires (`gh release view vX.Y.Z`), puis
    `gh release edit vX.Y.Z --draft=false --latest`.
-8. **Fin** : dire a l'utilisateur que la mise a jour est disponible dans l'app.
+8. **Fin** : verifier que l'issue est fermee et en **Done** dans le Project (la
+   corriger a la main sinon), puis dire a l'utilisateur que la mise a jour est
+   disponible dans l'app.
 
 Un changement de code desktop seul (renderer, overlay) n'a besoin que de la
 release : Coolify ne deploie que le backend. Un changement serveur a besoin de
 `main` (Coolify). Dans le doute, faire les deux, c'est le circuit par defaut.
+
+### Suivi dans le GitHub Project
+
+Le statut de chaque issue se tient a jour dans le GitHub Project associe au depot
+(onglet Projects du repo), a chaque etape du circuit ci-dessus : Todo -> In
+Progress -> In Review -> Done. Le Project est la vue d'avancement de l'utilisateur,
+une issue absente ou figee dans le mauvais statut est un oubli a corriger.
+
+```bash
+gh project list --owner ArthurLsy                      # trouver le numero <p>
+gh project item-add <p> --owner ArthurLsy --url <url-de-l-issue>
+gh project field-list <p> --owner ArthurLsy --format json   # id du champ Status et de ses options
+gh project item-edit --project-id <id> --id <item-id> \
+  --field-id <status-field-id> --single-select-option-id <option-id>
+```
+
+Si aucun Project n'est lie au depot, en creer un (`gh project create --owner
+ArthurLsy --title LiveMemes`) puis le lier (`gh project link <p> --owner ArthurLsy
+--repo ArthurLsy/livememes`), et le noter ici avec son numero.
 
 ## Commandes
 
