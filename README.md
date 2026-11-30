@@ -247,7 +247,13 @@ obligatoire : "Pas cette fois" ferme la fenetre. Seule la version brute part
 (passage coupe et son choisis, **sans le texte**), avec un titre et des tags.
 Elle est publiee tout de suite pour tout le monde, sans validation ; chaque
 personne est limitee a 10 ajouts par heure, et l'auteur est note (`addedBy`)
-dans `library.json`. Pour retirer une video, supprime son entree du catalogue.
+dans `library.json`.
+
+Pour retirer une video ou un son (un doublon par exemple), un admin de la banque
+fait `/banque supprimer` : l'autocompletion liste les entrees triees par titre et
+signale les doublons. L'owner du serveur Discord est admin d'office et nomme les
+autres avec `/banque admin-ajouter` (`/banque admin-retirer`, `/banque admins`).
+L'entree quitte le catalogue et son fichier est efface.
 
 Pour ajouter une video a la main, depose le fichier (mp4, webm ou mov) dans
 `data/library/` (dans le volume `/app/data` en Docker, ou `LIBRARY_DIR`), puis

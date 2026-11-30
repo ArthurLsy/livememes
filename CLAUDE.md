@@ -135,6 +135,9 @@ gateway WS (`/ws`) et lance le client Discord.
 - `bot/commands/` — un module par commande, exportant `data` / `execute` /
   `autocomplete?`. `commands/index.ts` les agrege dans une Map par nom. Ajouter
   ou modifier une commande impose de relancer `npm run commands:deploy`.
+- `bot/commands/banque.ts` — moderation de la banque : l'owner du serveur nomme
+  des admins (`store/admins.ts`, par serveur), qui retirent videos et sons
+  (`library.remove()` dans `catalog.ts`).
 - `bot/drop.ts` — coeur du chemin d'envoi : resout le salon vocal de l'auteur,
   ingere le media, construit le `MemeDrop`, diffuse via le hub. Le cooldown par
   utilisateur vit ici, en memoire.

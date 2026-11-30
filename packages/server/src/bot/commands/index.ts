@@ -6,6 +6,7 @@ import type {
 } from 'discord.js';
 import * as meme from './meme.ts';
 import * as livememes from './livememes.ts';
+import * as banque from './banque.ts';
 
 export interface Command {
   data: SlashCommandOptionsOnlyBuilder | SlashCommandSubcommandsOnlyBuilder;
@@ -14,5 +15,5 @@ export interface Command {
 }
 
 export const commands = new Map<string, Command>(
-  ([meme, livememes] as unknown as Command[]).map((command) => [command.data.name, command]),
+  ([meme, livememes, banque] as unknown as Command[]).map((command) => [command.data.name, command]),
 );
