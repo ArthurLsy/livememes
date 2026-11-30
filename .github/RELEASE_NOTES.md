@@ -5,6 +5,13 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **Correctif : la banque de memes ne rame plus** : meme avec beaucoup de
+  memes, elle s'ouvre et defile de facon fluide. Chaque meme affiche une
+  miniature, gardee sur ton ordinateur pour les ouvertures suivantes, et la
+  video ne se lance qu'au survol.
+
+Deja dans la 0.6.1 :
+
 - **Correctif : la banque de memes defile** : les memes ne retrecissent plus
   quand la banque se remplit, la liste defile normalement. Meme correctif
   pour la banque de sons.
