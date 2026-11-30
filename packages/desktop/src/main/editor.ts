@@ -34,6 +34,7 @@ import {
 import * as editorWindow from './editor-window.ts';
 import { probeAudio, RenderError, runFfmpeg } from './ffmpeg.ts';
 import * as store from './store.ts';
+import { libraryThumb, pruneThumbs } from './thumbs.ts';
 
 /** Formats ouverts par l'editeur, d'apres l'extension. */
 const SOURCES: Record<string, { kind: SourceKind; mime: string }> = {
@@ -208,6 +209,7 @@ async function fetchLibrary(): Promise<Result<{ videos: LibraryVideo[] }>> {
   );
   if (!result.ok) return result;
   libraryVideos = new Map(result.items.map((video) => [video.id, video]));
+  void pruneThumbs(result.items);
   return { ok: true, videos: result.items };
 }
 
@@ -688,6 +690,12 @@ export function init(): void {
   handle('editor:library', () => fetchLibrary());
 
   handle('editor:openLibrary', (id: unknown) => openLibraryVideo(id));
+
+  // Miniature d'une video du dernier catalogue recu (#46) ; null : apercu video a la place.
+  handle('editor:libraryThumb', (id: unknown) => {
+    const video = typeof id === 'string' ? libraryVideos.get(id) : undefined;
+    return video ? libraryThumb(video) : null;
+  });
 
   handle('editor:addToLibrary', (job: RenderJob, meta: unknown) => exclusive(() => addToLibrary(job, meta)));
 

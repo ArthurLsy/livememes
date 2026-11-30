@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('editor', {
   chooseDir: () => ipcRenderer.invoke('editor:chooseDir'),
   library: () => ipcRenderer.invoke('editor:library'),
   openLibrary: (id: string) => ipcRenderer.invoke('editor:openLibrary', id),
+  libraryThumb: (id: string) => ipcRenderer.invoke('editor:libraryThumb', id),
   addToLibrary: (job: unknown, meta: unknown) => ipcRenderer.invoke('editor:addToLibrary', job, meta),
   // Son ajoute et banque de sons (#35, #36, #37).
   openSound: () => ipcRenderer.invoke('editor:openSound'),

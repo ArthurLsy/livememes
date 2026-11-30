@@ -1,5 +1,5 @@
 import type { DropUploadResponse, LibrarySound, LibraryVideo } from '@livememes/shared';
-import { filterLibrary, titleFromName } from './library-model.ts';
+import { filterLibrary, PreviewQueue, titleFromName } from './library-model.ts';
 import type { RenderRequest, SourceKind } from '../main/edit-plan.ts';
 import {
   clamp,
@@ -73,6 +73,7 @@ declare global {
       chooseDir(): Promise<EditorState>;
       library(): Promise<Result<{ videos: LibraryVideo[] }>>;
       openLibrary(id: string): Promise<Result<{ source: OpenedSource }>>;
+      libraryThumb(id: string): Promise<string | null>;
       addToLibrary(job: RenderJob, meta: { title: string; tags: string }): Promise<Result<{ video: LibraryVideo }>>;
       openSound(): Promise<Result<{ sound: OpenedSound }> | null>;
       clearSound(): Promise<void>;
@@ -327,40 +328,188 @@ const librarySearch = $<HTMLInputElement>('librarySearch');
 const libraryGrid = $<HTMLElement>('libraryGrid');
 const libraryState = $<HTMLElement>('libraryState');
 let libraryVideos: LibraryVideo[] = [];
+/** La recherche attend une courte pause de frappe avant de filtrer. */
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-function libraryItem(video: LibraryVideo): HTMLButtonElement {
-  const item = document.createElement('button');
-  item.type = 'button';
-  item.className = 'library__item press';
+/*
+ * Avec beaucoup de memes, ouvrir un lecteur video par carte (fichier complet,
+ * toutes en meme temps) faisait ramer la banque (#46). Maintenant :
+ * - chaque carte affiche une miniature JPEG, generee une fois par le main ;
+ * - seules les cartes proches de l'ecran la chargent, 3 a la fois ;
+ * - les cartes sont gardees d'une recherche et d'une ouverture a l'autre ;
+ * - la video n'est lue qu'au survol, puis liberee.
+ */
+interface LibraryCard {
+  video: LibraryVideo;
+  item: HTMLButtonElement;
+  media: HTMLElement;
+  /** idle : rien de charge ; loading : en cours ; done : miniature ou apercu affiche. */
+  state: 'idle' | 'loading' | 'done';
+  /** Apercu video de repli quand la miniature est impossible (ffmpeg absent...). */
+  fallback: HTMLVideoElement | null;
+  /** Video lue au survol, retiree a la sortie. */
+  hover: HTMLVideoElement | null;
+}
 
-  // Apercu muet : une image fixe, lue au survol.
+const libraryCards = new Map<string, LibraryCard>();
+
+function previewVideo(url: string): HTMLVideoElement {
   const preview = document.createElement('video');
   preview.muted = true;
   preview.loop = true;
   preview.playsInline = true;
   preview.preload = 'metadata';
-  preview.src = `${video.url}#t=0.5`;
-  item.addEventListener('mouseenter', () => void preview.play().catch(() => {}));
-  item.addEventListener('mouseleave', () => preview.pause());
+  preview.src = url;
+  return preview;
+}
+
+/** Coupe le telechargement d'une video et la retire de la carte. */
+function releaseVideo(preview: HTMLVideoElement): void {
+  preview.pause();
+  preview.removeAttribute('src');
+  preview.load();
+  preview.remove();
+}
+
+/** Resolu au chargement de la premiere image, en erreur, ou au bout de 10 s. */
+function firstFrame(preview: HTMLVideoElement): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      preview.removeEventListener('loadeddata', done);
+      preview.removeEventListener('error', done);
+      resolve();
+    };
+    const timer = setTimeout(done, 10_000);
+    preview.addEventListener('loadeddata', done);
+    preview.addEventListener('error', done);
+  });
+}
+
+async function loadPreview(id: string): Promise<void> {
+  const card = libraryCards.get(id);
+  if (!card || card.state !== 'idle') return;
+  card.state = 'loading';
+  const thumb = await window.editor.libraryThumb(id).catch(() => null);
+  if (libraryCards.get(id) !== card) return;
+
+  if (thumb) {
+    const image = new Image();
+    image.alt = '';
+    image.decoding = 'async';
+    image.src = thumb;
+    await image.decode().catch(() => {});
+    card.media.prepend(image);
+  } else {
+    // Banque fermee entre-temps : pas d'apercu video a charger pour rien.
+    if (!libraryDialog.open) {
+      card.state = 'idle';
+      return;
+    }
+    card.fallback = previewVideo(`${card.video.url}#t=0.5`);
+    card.media.prepend(card.fallback);
+    await firstFrame(card.fallback);
+  }
+  card.state = 'done';
+  previewObserver.unobserve(card.item);
+}
+
+const previewQueue = new PreviewQueue(3, loadPreview);
+
+// Les cartes a moins d'un ecran de la zone visible chargent leur apercu.
+const previewObserver = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      const id = (entry.target as HTMLElement).dataset.id;
+      const card = id ? libraryCards.get(id) : undefined;
+      if (!card || card.state !== 'idle') continue;
+      if (entry.isIntersecting) previewQueue.want(card.video.id);
+      else previewQueue.drop(card.video.id);
+    }
+  },
+  { root: libraryGrid, rootMargin: '400px 0px' },
+);
+
+function startHover(card: LibraryCard): void {
+  if (card.fallback) {
+    void card.fallback.play().catch(() => {});
+    return;
+  }
+  if (!card.hover) {
+    card.hover = previewVideo(card.video.url);
+    card.hover.className = 'library__hover';
+    card.hover.preload = 'auto';
+    card.hover.addEventListener('playing', () => card.hover?.classList.add('is-playing'));
+    card.media.append(card.hover);
+  }
+  void card.hover.play().catch(() => {});
+}
+
+function stopHover(card: LibraryCard): void {
+  card.fallback?.pause();
+  if (card.hover) releaseVideo(card.hover);
+  card.hover = null;
+}
+
+function createCard(video: LibraryVideo): LibraryCard {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'library__item press';
+  item.dataset.id = video.id;
+
+  const media = document.createElement('span');
+  media.className = 'library__media';
 
   const title = document.createElement('span');
   title.className = 'library__title';
-  title.textContent = video.title;
-  item.append(preview, title);
-  if (video.tags.length > 0) {
-    const tags = document.createElement('span');
-    tags.className = 'library__tags';
-    tags.textContent = video.tags.map((tag) => `#${tag}`).join(' ');
-    item.append(tags);
-  }
+  item.append(media, title);
+  const tags = document.createElement('span');
+  tags.className = 'library__tags';
+  item.append(tags);
 
-  item.addEventListener('click', () => void pickFromLibrary(video));
-  return item;
+  const card: LibraryCard = { video, item, media, state: 'idle', fallback: null, hover: null };
+  fillCard(card, video);
+  item.addEventListener('mouseenter', () => startHover(card));
+  item.addEventListener('mouseleave', () => stopHover(card));
+  item.addEventListener('click', () => void pickFromLibrary(card.video));
+  previewObserver.observe(item);
+  return card;
+}
+
+/** Titre et tags a jour, sans toucher a la miniature. */
+function fillCard(card: LibraryCard, video: LibraryVideo): void {
+  card.video = video;
+  card.item.querySelector('.library__title')!.textContent = video.title;
+  const tags = card.item.querySelector<HTMLElement>('.library__tags')!;
+  tags.textContent = video.tags.map((tag) => `#${tag}`).join(' ');
+  tags.hidden = video.tags.length === 0;
+}
+
+function dropCard(card: LibraryCard): void {
+  previewObserver.unobserve(card.item);
+  previewQueue.drop(card.video.id);
+  stopHover(card);
+  if (card.fallback) releaseVideo(card.fallback);
+  libraryCards.delete(card.video.id);
+}
+
+/** Reprend les cartes deja construites ; seules les nouvelles videos (ou modifiees) repartent de zero. */
+function syncCards(videos: readonly LibraryVideo[]): void {
+  const ids = new Set(videos.map((video) => video.id));
+  for (const card of [...libraryCards.values()]) if (!ids.has(card.video.id)) dropCard(card);
+  for (const video of videos) {
+    const card = libraryCards.get(video.id);
+    if (card && (card.video.url !== video.url || card.video.bytes !== video.bytes)) dropCard(card);
+    if (libraryCards.has(video.id)) fillCard(libraryCards.get(video.id)!, video);
+    else libraryCards.set(video.id, createCard(video));
+  }
 }
 
 function renderLibrary(): void {
   const shown = filterLibrary(libraryVideos, librarySearch.value);
-  libraryGrid.replaceChildren(...shown.map(libraryItem));
+  // Les cartes sont deplacees, pas recreees : aucune miniature n'est rechargee.
+  libraryGrid.replaceChildren(...shown.map((video) => libraryCards.get(video.id)!.item));
+  libraryGrid.scrollTop = 0;
   if (libraryVideos.length === 0) libraryState.textContent = 'La banque est vide pour le moment.';
   else if (shown.length === 0) libraryState.textContent = 'Aucune video ne correspond.';
   else libraryState.textContent = '';
@@ -374,18 +523,30 @@ async function openLibrary(): Promise<void> {
   if (!libraryDialog.open) libraryDialog.showModal();
 
   const result = await window.editor.library();
+  if (!libraryDialog.open) return;
   if (!result.ok) {
     libraryState.textContent = result.error;
     return;
   }
   libraryVideos = result.videos;
+  syncCards(libraryVideos);
   renderLibrary();
   librarySearch.focus();
 }
 
 function closeLibrary(): void {
-  // Coupe le chargement des apercus encore en cours.
-  for (const preview of libraryGrid.querySelectorAll('video')) preview.removeAttribute('src');
+  clearTimeout(searchTimer);
+  previewQueue.clear();
+  // Coupe les videos encore ouvertes ; les miniatures restent pour la prochaine ouverture.
+  for (const card of libraryCards.values()) {
+    stopHover(card);
+    if (card.fallback) {
+      releaseVideo(card.fallback);
+      card.fallback = null;
+      card.state = 'idle';
+      previewObserver.observe(card.item);
+    }
+  }
   libraryGrid.replaceChildren();
   if (libraryDialog.open) libraryDialog.close();
 }
@@ -411,7 +572,10 @@ async function pickFromLibrary(video: LibraryVideo): Promise<void> {
 $<HTMLButtonElement>('libraryButton').addEventListener('click', () => void openLibrary());
 $<HTMLButtonElement>('libraryPickButton').addEventListener('click', () => void openLibrary());
 $<HTMLButtonElement>('libraryClose').addEventListener('click', closeLibrary);
-librarySearch.addEventListener('input', renderLibrary);
+librarySearch.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderLibrary, 120);
+});
 libraryDialog.addEventListener('cancel', (event) => {
   event.preventDefault();
   closeLibrary();
