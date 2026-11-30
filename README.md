@@ -64,7 +64,7 @@ instantanement sur ce serveur, au lieu d'attendre jusqu'a une heure en global.
 ## Lancer
 
 ```bash
-npm run commands:deploy   # une fois, et a chaque changement de commande
+npm run commands:deploy   # force l'enregistrement (le serveur le fait seul au demarrage si besoin)
 npm run dev               # backend + bot
 npm run dev:desktop       # overlay (autre terminal)
 ```
@@ -130,11 +130,10 @@ dans ~150 Mo de RAM, HTTP et WebSocket partagent le port **8787**.
 3. **Domains** — attache un domaine au service `server`, port `8787`. Coolify
    pose le TLS et route via son proxy. Le WebSocket (`/ws`) passe par la meme
    route, sans configuration supplementaire.
-4. **Premier deploiement** : mets `DEPLOY_COMMANDS_ON_BOOT=true` pour enregistrer
-   les slash commands automatiquement, puis **repasse-le a `false`** (Discord
-   plafonne la creation de commandes globales a 200/jour, et un conteneur qui
-   redemarre en boucle epuiserait le quota). Sinon, lance
-   `npm run commands:deploy` une fois depuis le terminal Coolify.
+4. **Slash commands** : rien a faire. A chaque demarrage, le serveur compare les
+   commandes du code a celles enregistrees chez Discord et ne les reenregistre
+   que si elles ont change (`SYNC_COMMANDS_ON_BOOT`, actif par defaut). Une
+   nouvelle commande apparait donc des que son merge sur `main` est deploye.
 5. L'app desktop pointe sur `https://meme.gowey.fr`, fige dans `SERVER_URL`
    (`packages/desktop/src/main/store.ts`). Un autre domaine impose de changer
    cette constante et de reconstruire le client.

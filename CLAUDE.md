@@ -134,7 +134,10 @@ gateway WS (`/ws`) et lance le client Discord.
   pas depuis le cwd) et gele toute la config a l'import. Tout passe par cet objet.
 - `bot/commands/` — un module par commande, exportant `data` / `execute` /
   `autocomplete?`. `commands/index.ts` les agrege dans une Map par nom. Ajouter
-  ou modifier une commande impose de relancer `npm run commands:deploy`.
+  ou modifier une commande ne demande rien de plus : au demarrage, le serveur
+  compare les definitions a celles enregistrees chez Discord et ne fait le `PUT`
+  que si elles different (`bot/command-sync.ts`). `npm run commands:deploy`
+  force l'enregistrement a la main.
 - `bot/commands/banque.ts` — moderation de la banque : l'owner du serveur nomme
   des admins (`store/admins.ts`, par serveur), qui retirent videos et sons
   (`library.remove()` dans `catalog.ts`).
@@ -193,9 +196,10 @@ ancien peut se connecter a un serveur recent.
 - **Etat en memoire, un seul processus** : hub, cooldowns, codes d'appairage et
   compteurs `shown` ne sont pas partages. Le backend ne se replique pas horizontalement
   en l'etat.
-- **`DEPLOY_COMMANDS_ON_BOOT`** doit rester a `false` en dehors du premier
-  deploiement : Discord plafonne la creation de commandes globales a 200/jour et un
-  conteneur qui redemarre en boucle epuise le quota.
+- **Quota des commandes** : Discord plafonne la creation de commandes a 200/jour.
+  `SYNC_COMMANDS_ON_BOOT` (actif par defaut) ne fait qu'un `GET` par demarrage tant
+  que rien n'a change : ne jamais le remplacer par un `PUT` inconditionnel, un
+  conteneur qui redemarre en boucle epuiserait le quota.
 - **Le volume `/app/data`** contient la base des appareils lies. Perdu, tout le monde
   doit refaire `/livememes link`.
 - **Tests** : `config.ts` lit l'environnement a l'import. Le fichier de test pose

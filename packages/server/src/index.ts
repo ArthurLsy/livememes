@@ -3,7 +3,7 @@ import { config } from './config.ts';
 import { createApp } from './http/app.ts';
 import { attachGateway } from './realtime/gateway.ts';
 import { createBot } from './bot/client.ts';
-import { deployCommands } from './bot/deploy-commands.ts';
+import { syncCommands } from './bot/deploy-commands.ts';
 import { senderLocator } from './bot/locate.ts';
 import { startCleanup } from './media/cache.ts';
 
@@ -21,10 +21,10 @@ server.listen(config.http.port, () => {
   }
 });
 
-if (config.discord.deployOnBoot) {
-  // Non bloquant : un echec de deploiement ne doit pas empecher le relais de tourner.
-  deployCommands().catch((error: unknown) => {
-    console.error('[commands] deploiement au demarrage echoue :', error);
+if (config.discord.syncOnBoot) {
+  // Non bloquant : un echec d'enregistrement ne doit pas empecher le relais de tourner.
+  syncCommands().catch((error: unknown) => {
+    console.error('[commands] synchronisation au demarrage echouee :', error);
   });
 }
 

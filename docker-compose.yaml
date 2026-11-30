@@ -25,10 +25,10 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL est requis (https://ton-domaine)}
 
       # --- Optionnel ---
-      # Deploie les slash commands a chaque demarrage. Mets true pour le premier
-      # deploiement, puis repasse a false : Discord limite la creation de
-      # commandes globales a 200/jour et un conteneur qui boucle epuiserait le quota.
-      DEPLOY_COMMANDS_ON_BOOT: ${DEPLOY_COMMANDS_ON_BOOT:-false}
+      # Synchronise les slash commands a chaque demarrage, seulement si leurs
+      # definitions ont change : un conteneur qui boucle ne fait qu'un GET par
+      # boot et n'entame pas le quota Discord de 200 creations/jour.
+      SYNC_COMMANDS_ON_BOOT: ${SYNC_COMMANDS_ON_BOOT:-true}
       # Limite les commandes a un seul serveur Discord (propagation instantanee).
       DISCORD_DEV_GUILD_ID: ${DISCORD_DEV_GUILD_ID:-}
       # Role requis pour envoyer et recevoir des memes. Vide = tout le monde.
