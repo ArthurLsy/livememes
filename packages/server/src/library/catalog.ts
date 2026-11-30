@@ -241,6 +241,62 @@ export function append(
   return task;
 }
 
+/**
+ * Retire une entree du catalogue (#47, doublons) puis efface son fichier.
+ * Meme file d'ecriture et meme ecriture atomique que `append`. Le fichier
+ * n'est efface que s'il est dans le dossier de la banque et qu'aucune autre
+ * entree ne le reference. Renvoie l'entree retiree, ou null si l'id est inconnu.
+ */
+export function remove(
+  dir: string,
+  id: string,
+  spec: CatalogSpec = VIDEOS,
+): Promise<{ id: string; title: string } | null> {
+  const task = writing.then(async () => {
+    const manifest = path.join(dir, spec.manifest);
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(await fs.promises.readFile(manifest, 'utf8')) as Record<string, unknown>;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+    const items = data[spec.key];
+    if (!Array.isArray(items)) throw new Error(`${spec.manifest} sans liste "${spec.key}"`);
+
+    const isTarget = (raw: unknown): boolean =>
+      typeof raw === 'object' && raw !== null && (raw as Record<string, unknown>).id === id;
+    const removed = items.filter(isTarget) as Record<string, unknown>[];
+    if (removed.length === 0) return null;
+
+    const kept = items.filter((raw) => !isTarget(raw));
+    data[spec.key] = kept;
+    const temp = `${manifest}.${process.pid}.tmp`;
+    await fs.promises.writeFile(temp, `${JSON.stringify(data, null, 2)}\n`);
+    await fs.promises.rename(temp, manifest);
+    // Deux ecritures dans la meme milliseconde garderaient le meme mtime : on
+    // ne compte pas dessus pour invalider le cache.
+    cache.delete(manifest);
+
+    const root = path.resolve(dir);
+    const stillUsed = new Set(
+      kept.map((raw) => (raw as Record<string, unknown>)?.file).filter((file): file is string => typeof file === 'string')
+        .map((file) => path.resolve(root, file)),
+    );
+    for (const entry of removed) {
+      if (typeof entry.file !== 'string') continue;
+      const file = path.resolve(root, entry.file);
+      if (!file.startsWith(root + path.sep) || stillUsed.has(file)) continue;
+      await fs.promises.rm(file, { force: true });
+    }
+
+    const title = removed.find((entry) => typeof entry.title === 'string')?.title as string | undefined;
+    return { id, title: title ?? id };
+  });
+  writing = task.catch(() => {});
+  return task;
+}
+
 /** Id libre : le slug du titre et un suffixe aleatoire court. */
 export function freeId(dir: string, title: string, ext: string, random: () => string, spec: CatalogSpec = VIDEOS): string {
   const base = slugify(title, spec.fallback);

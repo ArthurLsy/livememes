@@ -47,3 +47,15 @@ if (prefsType?.type?.toUpperCase() === 'INTEGER') {
     DROP TABLE user_prefs_legacy;
   `);
 }
+
+// Admins de la banque de memes (#47), nommes par l'owner de chaque serveur
+// Discord. Snowflakes en TEXT, comme partout.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS library_admins (
+    guild_id TEXT NOT NULL,
+    user_id  TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+  );
+`);
