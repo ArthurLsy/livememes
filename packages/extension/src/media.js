@@ -10,7 +10,7 @@ export const MAX_IMAGE_BYTES = 60 * MB;
 export const MAX_VIDEO_BYTES = 200 * MB;
 
 /** Un site qui n'envoie plus rien pendant ce delai est considere comme perdu. */
-const STALL_MS = 20_000;
+export const STALL_MS = 20_000;
 
 /** Erreur dont le message est ecrit pour l'utilisateur, a afficher tel quel. */
 export class MediaError extends Error {
@@ -64,7 +64,7 @@ export function nameFromUrl(url) {
   }
 }
 
-const tooLarge = (max) =>
+export const tooLarge = (max) =>
   new MediaError(`Ce fichier est trop lourd pour l'editeur (${max / MB} Mo au plus).`, true);
 
 /** Telecharge une adresse, en coupant des que le plafond est depasse. */
@@ -95,7 +95,9 @@ export async function download(url, { stallMs = STALL_MS, max = MAX_VIDEO_BYTES 
     return new Blob(chunks);
   } catch (error) {
     if (error instanceof MediaError) throw error;
-    throw new MediaError('Impossible de recuperer ce fichier : le site ne repond pas.');
+    // Un site muet le serait aussi depuis la page : inutile de refaire attendre.
+    const silent = abort.signal.aborted;
+    throw new MediaError('Impossible de recuperer ce fichier : le site ne repond pas.', silent);
   } finally {
     clearTimeout(timer);
     abort.abort();

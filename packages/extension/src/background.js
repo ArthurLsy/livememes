@@ -5,7 +5,15 @@
  */
 
 import { appState, openInEditor } from './app.js';
-import { MAX_VIDEO_BYTES, MediaError, download, nameFromUrl, prepare } from './media.js';
+import {
+  MAX_VIDEO_BYTES,
+  MediaError,
+  STALL_MS,
+  download,
+  nameFromUrl,
+  prepare,
+  tooLarge,
+} from './media.js';
 
 const MENU_ID = 'livememes-open';
 const NO_MEDIA = "Pas d'image ni de video a cet endroit.";
@@ -102,46 +110,66 @@ async function readFromPage(url, tabId, frameId) {
     return result;
   };
 
-  const size = await run(
-    async (address) => {
-      try {
-        const response = await fetch(address);
-        if (!response.ok) return 0;
-        globalThis.liveMemesBlob = await response.blob();
-        return globalThis.liveMemesBlob.size;
-      } catch {
-        return 0;
-      }
-    },
-    [url],
-  );
+  // Un nom par envoi : deux clics rapproches liraient sinon le meme fichier.
+  const key = `liveMemes-${crypto.randomUUID()}`;
+  const size = await run(holdInPage, [url, key, MAX_VIDEO_BYTES, STALL_MS]);
   if (!size) throw new MediaError('Le site refuse de donner ce fichier.');
+  if (size > MAX_VIDEO_BYTES) throw tooLarge(MAX_VIDEO_BYTES);
 
   try {
-    if (size > MAX_VIDEO_BYTES) {
-      throw new MediaError("Ce fichier est trop lourd pour l'editeur.", true);
-    }
     const parts = [];
     for (let start = 0; start < size; start += SLICE_BYTES) {
       const dataUrl = await run(
-        (from, to) =>
+        (name, from, to) =>
           new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(
-              globalThis.liveMemesBlob.slice(from, to, 'application/octet-stream'),
-            );
+            reader.readAsDataURL(globalThis[name].slice(from, to, 'application/octet-stream'));
           }),
-        [start, Math.min(start + SLICE_BYTES, size)],
+        [key, start, Math.min(start + SLICE_BYTES, size)],
       );
       parts.push(await (await fetch(dataUrl)).blob());
     }
     return new Blob(parts);
   } finally {
-    await run(() => {
-      delete globalThis.liveMemesBlob;
-    }, []).catch(() => {});
+    await run((name) => {
+      delete globalThis[name];
+    }, [key]).catch(() => {});
+  }
+}
+
+/**
+ * Execute dans la page, donc sans rien du module : lit le media et le garde sous
+ * `key`. Rend sa taille, 0 si la lecture echoue, ou plus que `max` s'il est trop
+ * lourd. Comme download(), coupe un site trop bavard ou muet.
+ */
+async function holdInPage(address, key, max, stallMs) {
+  const abort = new AbortController();
+  let timer;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => abort.abort(), stallMs);
+  };
+  arm();
+  try {
+    const response = await fetch(address, { signal: abort.signal });
+    if (!response.ok || !response.body) return 0;
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      arm();
+      size += chunk.byteLength;
+      if (size > max) return size;
+      chunks.push(chunk);
+    }
+    globalThis[key] = new Blob(chunks);
+    return size;
+  } catch {
+    return 0;
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
   }
 }
 
