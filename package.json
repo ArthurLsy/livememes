@@ -10,7 +10,8 @@
   "workspaces": [
     "packages/shared",
     "packages/server",
-    "packages/desktop"
+    "packages/desktop",
+    "packages/extension"
   ],
   "scripts": {
     "dev": "npm run dev --workspace @livememes/server",

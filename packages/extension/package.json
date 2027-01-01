@@ -1,0 +1,10 @@
+{
+  "name": "@livememes/extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extension navigateur LiveMemes : clic droit sur un media pour l'ouvrir dans l'editeur",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
