@@ -674,15 +674,21 @@ input[type='range'] {
 .scrim--before { left: 0; }
 .scrim--after { right: 0; }
 
-/* Cadre de la partie gardee : seuls ses bords captent la souris. */
+/* Cadre de la partie gardee : ses bords coupent, son corps glisse tout le clip. */
 .trim {
   position: absolute;
   top: 0;
   bottom: 0;
   border: 3px solid var(--lime);
   border-radius: 10px;
-  pointer-events: none;
+  cursor: grab;
 }
+
+.trim:active { cursor: grabbing; }
+.trim--whole,
+.trim--whole:active { cursor: pointer; }
+.trim--playhead,
+.trim--playhead:active { cursor: ew-resize; }
 
 .handle {
   position: absolute;
@@ -694,8 +700,8 @@ input[type='range'] {
   pointer-events: auto;
 }
 
-.trim .handle[data-edge='start'] { left: -3px; border-radius: 10px 0 0 10px; }
-.trim .handle[data-edge='end'] { right: -3px; border-radius: 0 10px 10px 0; }
+.trim .handle[data-edge='start'] { left: calc(-3px - var(--out-start, 0px)); border-radius: 10px 0 0 10px; }
+.trim .handle[data-edge='end'] { right: calc(-3px - var(--out-end, 0px)); border-radius: 0 10px 10px 0; }
 
 .handle::after {
   content: '';

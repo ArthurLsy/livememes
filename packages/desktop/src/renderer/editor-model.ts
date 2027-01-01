@@ -81,6 +81,38 @@ export function shiftTrim(trim: Range, start: number, duration: number): Range {
 }
 
 /**
+ * Pose le debut de la coupe a `time`, n'importe ou dans la source (touche I).
+ * La fin ne bouge pas tant que la coupe reste valable ; sinon (fin depassee ou
+ * a plus de 30 s), toute la coupe vient a `time` en gardant sa longueur.
+ */
+export function placeTrimStart(trim: Range, time: number, duration: number): Range {
+  const start = clamp(time, 0, duration - minLength(duration));
+  const length = trim.end - start;
+  const fits = length >= minLength(duration) && length <= MAX_CLIP_SECONDS;
+  return { start, end: fits ? trim.end : Math.min(duration, start + trim.end - trim.start) };
+}
+
+/** Pareil pour la fin de la coupe (touche O). */
+export function placeTrimEnd(trim: Range, time: number, duration: number): Range {
+  const end = clamp(time, minLength(duration), duration);
+  const length = end - trim.start;
+  const fits = length >= minLength(duration) && length <= MAX_CLIP_SECONDS;
+  return { start: fits ? trim.start : Math.max(0, end - (trim.end - trim.start)), end };
+}
+
+/**
+ * Plage du texte apres un changement de coupe. Coupe glissee ou partie ailleurs :
+ * le texte garde sa place dans le clip. Bord deplace : il reste ou il est,
+ * ramene dans la coupe.
+ */
+export function followTrim(range: Range, from: Range, to: Range): Range {
+  const delta = to.start - from.start;
+  const slid = Math.abs(to.end - from.end - delta) < 1e-6;
+  const apart = to.start >= from.end || to.end <= from.start;
+  return fitTextRange(slid || apart ? { start: range.start + delta, end: range.end + delta } : range, to);
+}
+
+/**
  * Ramene la plage du texte dans la coupe. Une plage qui sort entierement de la
  * coupe reprend toute la coupe plutot que de disparaitre.
  */
