@@ -5,6 +5,19 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **L'editeur en plein jeu** : un raccourci clavier ouvre l'editeur par-dessus
+  ton jeu. Le meme raccourci, ou un retour au jeu, le cache, et ton montage
+  reste en place. Avec deux ecrans, il reste ouvert tant que la souris est sur
+  l'autre ecran : tu peux y prendre un fichier et le glisser dedans.
+- **Eteint par defaut, avec tes touches** : dans les reglages de l'app, allume
+  "Editeur en plein jeu" puis appuie sur les touches de ton choix, par exemple
+  `Ctrl + Maj + E` ou `F8`. L'app refuse les raccourcis trop courants (`Ctrl + C`,
+  `Alt + F4`, `AltGr`) et ceux qu'une autre app utilise deja.
+
+Si ton jeu se reduit quand l'editeur s'ouvre, passe-le en fenetre sans bordure.
+
+Deja dans la 0.7.0 :
+
 - **Deplace-toi librement dans une longue video** : dans l'editeur, glisse la
   tete de lecture ou tu veux, meme hors du clip. Espace amene le clip a cet
   endroit et lance la lecture, "Annuler" le remet a sa place.
@@ -82,7 +95,7 @@ salon textuel.
 `/livememes mute` coupe la reception, `/livememes clear` efface ce qui est a
 l'ecran, `/livememes status` dit qui, dans ton vocal, peut recevoir des memes.
 Dans l'app : sourdine, volume, choix des ecrans d'affichage, memes en haut a
-gauche, croix de fermeture, lancement au demarrage.
+gauche, croix de fermeture, raccourci de l'editeur, lancement au demarrage.
 
 L'overlay ne bloque jamais un clic : la souris le traverse.
 
