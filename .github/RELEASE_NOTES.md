@@ -7,8 +7,8 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 - **L'editeur en plein jeu** : un raccourci clavier ouvre l'editeur par-dessus
   ton jeu. Le meme raccourci, ou un retour au jeu, le cache, et ton montage
-  reste en place. Avec deux ecrans, il reste ouvert tant que la souris est sur
-  l'autre ecran : tu peux y prendre un fichier et le glisser dedans.
+  reste en place. Avec deux ecrans, il reste ouvert si la souris est sur l'autre
+  ecran quand tu le quittes : tu peux y prendre un fichier et le glisser dedans.
 - **Eteint par defaut, avec tes touches** : dans les reglages de l'app, allume
   "Editeur en plein jeu" puis appuie sur les touches de ton choix, par exemple
   `Ctrl + Maj + E` ou `F8`. L'app refuse les raccourcis trop courants (`Ctrl + C`,
