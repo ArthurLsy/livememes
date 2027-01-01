@@ -170,7 +170,11 @@ const hasText = () => text.content.trim().length > 0;
 /* Statut et boutons                                                          */
 /* -------------------------------------------------------------------------- */
 
+/** Clip, texte et son tels que places par Espace, tant que "Annuler" est propose. */
+let undoMark: string | null = null;
+
 function setStatus(message: string, tone: 'info' | 'ok' | 'error' = 'info', action?: { label: string; run: () => void }): void {
+  undoMark = null;
   statusEl.className = `status status--${tone}`;
   statusEl.replaceChildren(message);
   if (action) {
@@ -1156,22 +1160,34 @@ function renderPlayhead(): void {
   $<HTMLElement>('timeNow').textContent = formatTime(headTime());
 }
 
+const clipMark = () => JSON.stringify([trim, text.range, soundClip.at]);
+
 /** En dessous de cette largeur (px), les poignees passent hors du cadre pour laisser de quoi l'attraper. */
 const NARROW_TRIM = 60;
 const HANDLE_WIDTH = 14;
 
+const trimIsNarrow = () => xOf(trim.end) - xOf(trim.start) < NARROW_TRIM;
+
+/** Decalage d'une poignee hors du cadre, selon la place libre jusqu'au bout de la piste. */
+function handleOffset(room: number): string {
+  if (!trimIsNarrow()) return '0px';
+  // Au bout de la piste la poignee reste dans le cadre, sauf si elle le couvrirait
+  // en entier : elle sort alors de la vue, il reste I, O et le corps du clip.
+  const covers = xOf(trim.end) - xOf(trim.start) < 2 * HANDLE_WIDTH;
+  return `${covers ? HANDLE_WIDTH : Math.min(HANDLE_WIDTH, room)}px`;
+}
+
 function renderTrim(): void {
   place(trimEl, trim);
-  const [left, right] = [xOf(trim.start), xOf(trim.end)];
-  const narrow = right - left < NARROW_TRIM;
-  // Au bord de la piste il n'y a pas de place dehors : la poignee reste dans le cadre.
-  trimEl.style.setProperty('--out-start', `${narrow ? Math.min(HANDLE_WIDTH, left) : 0}px`);
-  trimEl.style.setProperty('--out-end', `${narrow ? Math.min(HANDLE_WIDTH, laneWidth() - right) : 0}px`);
+  trimEl.style.setProperty('--out-start', handleOffset(xOf(trim.start)));
+  trimEl.style.setProperty('--out-end', handleOffset(laneWidth() - xOf(trim.end)));
   trimEl.classList.toggle('trim--whole', trimIsWhole());
 }
 
 function renderTimeline(): void {
   if (!source || !isVideo()) return;
+  // Clip, texte ou son retouche depuis : "Annuler" effacerait ces reglages.
+  if (undoMark !== null && undoMark !== clipMark()) setStatus('Pret.');
   renderTrim();
   $<HTMLElement>('scrimBefore').style.width = `${xOf(trim.start)}px`;
   $<HTMLElement>('scrimAfter').style.left = `${xOf(trim.end)}px`;
@@ -1222,11 +1238,22 @@ function seek(time: number): void {
 /** Toute la source est gardee : la coupe n'a nulle part ou glisser. */
 const trimIsWhole = () => !source || trim.end - trim.start >= source.duration - 0.01;
 
-/** Change la coupe ; le texte et le son ajoute suivent. */
-function setTrim(next: Range): void {
-  text.range = followTrim(text.range, trim, next);
+/** Reglages lies a la coupe, releves au debut d'un geste ou avant un deplacement annulable. */
+interface ClipState {
+  trim: Range;
+  range: Range;
+  at: number;
+}
+const clipState = (): ClipState => ({ trim, range: text.range, at: soundClip.at });
+
+/**
+ * Change la coupe ; le texte et le son ajoute suivent. Pendant un glisser, `from`
+ * est l'etat du debut du geste : raccourcir puis rallonger ne perd rien.
+ */
+function setTrim(next: Range, from: ClipState = clipState()): void {
+  text.range = followTrim(from.range, from.trim, next);
+  soundClip.at = moveSoundStart(from.at, next);
   trim = next;
-  soundClip.at = moveSoundStart(soundClip.at, trim);
   renderTimeline();
 }
 
@@ -1256,15 +1283,18 @@ function drag(element: HTMLElement, onMove: (time: number, origin: number) => vo
 // le pointeur et le bord est garde : sur une longue video, quelques pixels de
 // poignee valent plusieurs secondes.
 let edgeGrab = 0;
+let grabbed = clipState();
 for (const handle of trimEl.querySelectorAll<HTMLElement>('.handle')) {
   const edge = handle.dataset.edge as 'start' | 'end';
   handle.addEventListener('pointerdown', (event) => {
     edgeGrab = timeAt(event.clientX) - trim[edge];
+    grabbed = clipState();
   });
   drag(handle, (pointer) => {
     if (!source) return;
     const time = pointer - edgeGrab;
-    setTrim(edge === 'start' ? moveTrimStart(trim, time, source.duration) : moveTrimEnd(trim, time, source.duration));
+    const moveEdge = edge === 'start' ? moveTrimStart : moveTrimEnd;
+    setTrim(moveEdge(trim, time, source.duration), grabbed);
     seek(edge === 'start' ? trim.start : trim.end);
   });
 }
@@ -1272,13 +1302,15 @@ for (const handle of trimEl.querySelectorAll<HTMLElement>('.handle')) {
 // Corps de la coupe : glisse tout le clip. Un simple clic, ou la tete de lecture
 // attrapee au passage, deplace la tete comme sur le reste de la piste.
 const GRAB_PX = 4;
-const onPlayhead = (time: number) => Math.abs(xOf(time) - xOf(headTime())) <= GRAB_PX;
+// Cadre etroit : tout pour le clip, la tete s'attrape sur la regle.
+const onPlayhead = (time: number) => !trimIsNarrow() && Math.abs(xOf(time) - xOf(headTime())) <= GRAB_PX;
 let trimDrag: 'seek' | 'pending' | 'shift' = 'seek';
 let trimGrab = 0;
 trimEl.addEventListener('pointerdown', (event) => {
   const time = timeAt(event.clientX);
-  trimDrag = trimIsWhole() || onPlayhead(time) ? 'seek' : 'pending';
+  trimDrag = busy || trimIsWhole() || onPlayhead(time) ? 'seek' : 'pending';
   trimGrab = time - trim.start;
+  grabbed = clipState();
 });
 trimEl.addEventListener('pointermove', (event) => {
   if (event.buttons === 0) trimEl.classList.toggle('trim--playhead', onPlayhead(timeAt(event.clientX)));
@@ -1287,7 +1319,7 @@ drag(trimEl, (time, origin) => {
   if (!source) return;
   if (trimDrag === 'pending' && Math.abs(xOf(time) - xOf(origin)) >= GRAB_PX) trimDrag = 'shift';
   if (trimDrag === 'shift') {
-    setTrim(shiftTrim(trim, time - trimGrab, source.duration));
+    setTrim(shiftTrim(trim, time - trimGrab, source.duration), grabbed);
     seek(trim.start);
   } else {
     seek(trimDrag === 'seek' ? time : origin);
@@ -1388,7 +1420,8 @@ const TRIM_SLACK = 0.2;
 function play(): void {
   if (!isVideo()) return;
   const head = headTime();
-  if (head < trim.start - TRIM_SLACK || head > trim.end + TRIM_SLACK) bringTrim(head);
+  // Export en cours : le clip ne bouge pas, la lecture repart de son debut.
+  if (!busy && (head < trim.start - TRIM_SLACK || head > trim.end + TRIM_SLACK)) bringTrim(head);
   if (head < trim.start || head >= trim.end - 0.05) jump(trim.start);
   else if (pendingHead !== null) jump(head);
   void video.play();
@@ -1397,9 +1430,8 @@ function play(): void {
 /** Lecture demandee hors de la coupe : le clip vient se placer sous la tete de lecture (#53). */
 function bringTrim(head: number): void {
   if (!source) return;
-  const before = { trim, range: text.range, at: soundClip.at };
+  const before = clipState();
   setTrim(shiftTrim(trim, head, source.duration));
-  if (busy) return;
   setStatus(`Clip place a ${formatTime(trim.start)}.`, 'info', {
     label: 'Annuler',
     run: () => {
@@ -1412,6 +1444,7 @@ function bringTrim(head: number): void {
       setStatus(`Clip remis a ${formatTime(trim.start)}.`);
     },
   });
+  undoMark = clipMark();
 }
 
 function pause(): void {
@@ -1439,7 +1472,8 @@ video.addEventListener('seeked', () => {
 $<HTMLButtonElement>('playButton').addEventListener('click', () => (video.paused ? play() : pause()));
 
 window.addEventListener('keydown', (event) => {
-  if (event.code !== 'Space') return;
+  // Une fenetre ouverte (banque, proposition d'ajout) garde le clip tel quel derriere elle.
+  if (event.code !== 'Space' || document.querySelector('dialog[open]')) return;
   const target = event.target as HTMLElement;
   if (target.closest('input, textarea, button')) return;
   event.preventDefault();
@@ -1451,7 +1485,7 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if ((key !== 'i' && key !== 'o') || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (!source || !isVideo() || document.querySelector('dialog[open]')) return;
+  if (!source || busy || !isVideo() || document.querySelector('dialog[open]')) return;
   if ((event.target as HTMLElement).closest('textarea, input:not([type="range"])')) return;
   event.preventDefault();
   const placeEdge = key === 'i' ? placeTrimStart : placeTrimEnd;
