@@ -1,5 +1,6 @@
 import { nextStep, normalizeCode, STEPS, type Step } from './onboarding.ts';
 import { initialOf } from './avatar.ts';
+import { readShortcut, shortcutLabel } from './shortcut.ts';
 import {
   levelFromKey,
   levelFromPointer,
@@ -24,6 +25,10 @@ interface AppState {
   presenceSide: 'left' | 'right';
   presenceSize: 'small' | 'medium' | 'large';
   presenceDisplay: number | null;
+  editorShortcutOn: boolean;
+  editorShortcut: string | null;
+  editorShortcutActive: boolean;
+  platform: string;
   /** Faux sous Linux : la fenetre traversante n'y remonte pas la souris. */
   closeSupported: boolean;
   onboarded: boolean;
@@ -47,6 +52,8 @@ declare global {
       pair(code: string): Promise<{ ok: true } | { ok: false; error: string }>;
       unlink(): Promise<void>;
       setSettings(patch: Record<string, unknown>): Promise<AppState>;
+      pauseShortcuts(on: boolean): Promise<void>;
+      chooseShortcut(accelerator: string): Promise<{ ok: true } | { ok: false; error: string }>;
       preview(): Promise<void>;
       openEditor(): Promise<void>;
       checkUpdate(): Promise<void>;
@@ -299,6 +306,7 @@ function apply(state: AppState): void {
   $<HTMLButtonElement>('topLeft').setAttribute('aria-checked', String(state.topLeft));
   applyDisplays(state);
   applyPresence(state);
+  applyShortcut(state);
   if (!draggingVolume) renderVolume(volumeLevel(state.volume));
 }
 
@@ -469,6 +477,106 @@ for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-presenc
 $<HTMLButtonElement>('closeButton').addEventListener('click', () => {
   void window.livememes.setSettings({ closeButton: !lastState?.closeButton });
 });
+
+/* -------------------------------------------------------------------------- */
+/* Raccourci de l'editeur (#60)                                               */
+/* -------------------------------------------------------------------------- */
+
+const shortcutKeys = $<HTMLElement>('shortcutKeys');
+const shortcutButton = $<HTMLButtonElement>('shortcutButton');
+
+let recording = false;
+/** Touches deja enfoncees pendant le choix, ex. "Ctrl + Maj". */
+let partialKeys = '';
+let shortcutRefusal: string | null = null;
+
+function applyShortcut(state: AppState): void {
+  $<HTMLButtonElement>('editorShortcutOn').setAttribute('aria-checked', String(state.editorShortcutOn));
+  $<HTMLElement>('shortcutOptions').hidden = !state.editorShortcutOn;
+
+  const chosen = state.editorShortcut;
+  const label = chosen ? shortcutLabel(chosen, state.platform) : null;
+  shortcutKeys.classList.toggle('is-recording', recording);
+  shortcutKeys.classList.toggle('is-set', !recording && label !== null);
+  if (recording) shortcutKeys.textContent = partialKeys ? `${partialKeys} + ...` : 'Appuie sur les touches...';
+  else shortcutKeys.textContent = label ?? 'Aucun raccourci choisi';
+  shortcutButton.textContent = recording ? 'Annuler' : chosen ? 'Changer' : 'Choisir';
+
+  const taken = chosen && !state.editorShortcutActive ? 'Ce raccourci est pris par une autre appli. Choisis-en un autre.' : null;
+  const error = shortcutRefusal ?? (recording ? null : taken);
+  const line = $<HTMLElement>('shortcutError');
+  line.hidden = error === null;
+  line.textContent = error ?? '';
+}
+
+async function setRecording(on: boolean): Promise<void> {
+  if (on === recording) return;
+  recording = on;
+  partialKeys = '';
+  shortcutRefusal = null;
+  if (lastState) applyShortcut(lastState);
+  await window.livememes.pauseShortcuts(on);
+}
+
+$<HTMLButtonElement>('editorShortcutOn').addEventListener('click', async () => {
+  const on = !lastState?.editorShortcutOn;
+  await setRecording(false);
+  const state = await window.livememes.setSettings({ editorShortcutOn: on });
+  // Premier allumage : il ne manque que les touches, on les demande tout de suite.
+  if (on && !state.editorShortcut) {
+    await setRecording(true);
+    $<HTMLElement>('shortcutOptions').scrollIntoView({ block: 'nearest' });
+  }
+});
+
+shortcutButton.addEventListener('click', () => void setRecording(!recording));
+
+// En capture : pendant le choix, aucune touche ne doit agir sur le reste de la fenetre.
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (!recording || !lastState) return;
+    if (event.key === 'Tab') return void setRecording(false);
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (event.key === 'Escape') return void setRecording(false);
+
+    const reading = readShortcut(
+      {
+        keyCode: event.keyCode,
+        ctrlKey: event.ctrlKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        metaKey: event.metaKey,
+        altGraph: event.getModifierState('AltGraph'),
+      },
+      lastState.platform,
+    );
+    if (reading.state === 'ok') return void commitShortcut(reading.accelerator);
+    partialKeys = reading.state === 'partial' ? reading.label : '';
+    shortcutRefusal = reading.state === 'refused' ? reading.error : null;
+    applyShortcut(lastState);
+  },
+  true,
+);
+
+window.addEventListener('keyup', () => {
+  if (!recording || !partialKeys || !lastState) return;
+  partialKeys = '';
+  applyShortcut(lastState);
+});
+
+window.addEventListener('blur', () => void setRecording(false));
+
+async function commitShortcut(accelerator: string): Promise<void> {
+  await setRecording(false);
+  const result = await window.livememes.chooseShortcut(accelerator);
+  shortcutRefusal = result.ok ? null : result.error;
+  if (lastState) applyShortcut(lastState);
+}
+
+/* -------------------------------------------------------------------------- */
 
 $<HTMLButtonElement>('editorButton').addEventListener('click', () => {
   void window.livememes.openEditor();

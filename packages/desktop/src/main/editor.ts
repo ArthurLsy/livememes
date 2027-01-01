@@ -517,14 +517,21 @@ async function exclusive<T>(task: () => Promise<Result<T>>): Promise<Result<T>> 
 /* Enregistrement                                                             */
 /* -------------------------------------------------------------------------- */
 
-async function chooseDir(): Promise<string | null> {
+/** Selecteur de fichiers attache a l'editeur, qui reste au-dessus du jeu pendant ce temps. */
+function showPicker(options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
   const window = editorWindow.get();
+  return editorWindow.withDialog(() =>
+    window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options),
+  );
+}
+
+async function chooseDir(): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {
     title: 'Dossier des memes enregistres',
     properties: ['openDirectory', 'createDirectory'],
     defaultPath: store.get().exportDir ?? undefined,
   };
-  const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+  const picked = await showPicker(options);
   const dir = picked.canceled ? null : (picked.filePaths[0] ?? null);
   if (dir) store.update({ exportDir: dir });
   return dir;
@@ -669,7 +676,6 @@ export function init(): void {
   handle('editor:state', () => state());
 
   handle('editor:open', async () => {
-    const window = editorWindow.get();
     const options: Electron.OpenDialogOptions = {
       title: 'Ouvrir une video ou une photo',
       properties: ['openFile'],
@@ -677,7 +683,7 @@ export function init(): void {
         { name: 'Videos et images', extensions: Object.keys(SOURCES).map((ext) => ext.slice(1)) },
       ],
     };
-    const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    const picked = await showPicker(options);
     if (picked.canceled || !picked.filePaths[0]) return null;
     return openSource(picked.filePaths[0]);
   });
@@ -700,13 +706,12 @@ export function init(): void {
   handle('editor:addToLibrary', (job: RenderJob, meta: unknown) => exclusive(() => addToLibrary(job, meta)));
 
   handle('editor:openSound', async () => {
-    const window = editorWindow.get();
     const options: Electron.OpenDialogOptions = {
       title: 'Choisir un son',
       properties: ['openFile'],
       filters: [{ name: 'Sons et videos', extensions: Object.keys(SOUND_FILES).map((ext) => ext.slice(1)) }],
     };
-    const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    const picked = await showPicker(options);
     if (picked.canceled || !picked.filePaths[0]) return null;
     return openSound(picked.filePaths[0]);
   });

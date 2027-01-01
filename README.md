@@ -230,6 +230,14 @@ ouvre une fenetre de montage rapide, facon story :
   cooldown, sourdine). Le bilan s'affiche dans l'editeur, rien n'est poste dans
   Discord.
 
+**En plein jeu.** "Editeur en plein jeu", dans les reglages de l'app, ouvre
+l'editeur par-dessus le jeu avec un raccourci clavier. C'est eteint par defaut :
+allume-le, puis appuie sur les touches de ton choix (`Ctrl+Shift+E`, `F8`...). Le
+meme raccourci cache l'editeur, le montage reste en place. L'app refuse les
+combinaisons dont les autres logiciels ont besoin (`Ctrl+C`, `Alt+F4`, `AltGr`) et
+celles qu'une autre app utilise deja. Un jeu en plein ecran exclusif peut se
+reduire : passe-le en fenetre sans bordure.
+
 L'export passe par un ffmpeg embarque dans l'app. Une video sort en mp4 (H.264),
 avec un debit calcule pour rester sous `MEDIA_MAX_BYTES` (25 Mo). Un GIF reste un
 GIF, une photo sort en png ou en jpg.
@@ -379,7 +387,7 @@ npm test
 Couvre l'appairage, le relais WebSocket (livraison multi-ecrans, sourdine, cibles
 hors ligne), l'envoi direct depuis l'editeur et le service de medias, sans avoir
 besoin d'un vrai bot Discord. Cote desktop : la logique de l'overlay, la timeline
-de l'editeur et les commandes ffmpeg qu'il genere.
+de l'editeur, son raccourci clavier et les commandes ffmpeg qu'il genere.
 
 ## Limites connues
 

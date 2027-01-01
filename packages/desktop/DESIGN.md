@@ -84,6 +84,8 @@ converti en traces.
 - **Pastille** `.pill` : statut (point qui pulse en ligne), bouton Tutoriel.
 - **Egaliseur de volume** `.volume` : `role="slider"`, 10 barres de hauteurs en
   dents de scie, pilotable au clavier (fleches, Page, Debut/Fin).
+- **Choix d'un raccourci** `.shortcut` : touches en citron (Unbounded), contour
+  violet en pointilles pendant qu'on attend l'appui, erreur en rouge dessous.
 - **Notice** `.notice` : bandeau rouge translucide pour un etat a expliquer
   (deconnexion, appareil revoque).
 - **Avatar** `.avatar` : initiale nuit sur citron, l'avatar Discord par-dessus

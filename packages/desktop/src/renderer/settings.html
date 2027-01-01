@@ -243,6 +243,27 @@
           </div>
         </section>
 
+        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="editorShortcutOn">
+          <span class="tile__icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3" /><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8" /></svg>
+          </span>
+          <span class="tile__text">
+            <span class="tile__title">Editeur en plein jeu</span>
+            <span class="tile__sub">Un raccourci clavier l'ouvre par-dessus le jeu</span>
+          </span>
+          <span class="tile__track"><span class="tile__knob"></span></span>
+        </button>
+
+        <section class="card panel" id="shortcutOptions" hidden>
+          <div class="panel__head"><h2 id="shortcutTitle">Raccourci de l'editeur</h2></div>
+          <div class="shortcut">
+            <div class="shortcut__keys" id="shortcutKeys" role="status" aria-labelledby="shortcutTitle shortcutKeys"></div>
+            <button type="button" class="btn press" id="shortcutButton"></button>
+          </div>
+          <p class="shortcut__error" id="shortcutError" role="alert" hidden></p>
+          <p class="muted shortcut__note">Le meme raccourci te ramene au jeu, ton montage est garde. Si le jeu se reduit, passe-le en fenetre sans bordure.</p>
+        </section>
+
         <section class="card panel">
           <div class="panel__head">
             <h2 id="screensTitle">Ecrans d'affichage</h2>
