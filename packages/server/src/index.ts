@@ -6,12 +6,21 @@ import { createBot } from './bot/client.ts';
 import { syncCommands } from './bot/deploy-commands.ts';
 import { senderLocator } from './bot/locate.ts';
 import { startCleanup } from './media/cache.ts';
+import { pingOf, runtimeOf } from './bot/admin.ts';
+import { captureConsole } from './observability/journal.ts';
+import { startRetention } from './observability/retention.ts';
+import { startSampling } from './observability/samples.ts';
+
+// Avant tout le reste : les erreurs du demarrage vont aussi dans le journal.
+captureConsole();
 
 const bot = createBot();
-const server = createServer(createApp({ locateSender: senderLocator(bot) }));
+const server = createServer(createApp({ locateSender: senderLocator(bot), runtime: () => runtimeOf(bot) }));
 const gateway = attachGateway(server);
 
 startCleanup();
+startRetention();
+startSampling(() => pingOf(bot));
 
 server.listen(config.http.port, () => {
   console.log(`[http] ecoute sur le port ${config.http.port}`);

@@ -104,6 +104,17 @@ export const config = {
     dir: process.env.LIBRARY_DIR || path.join(process.env.DATA_DIR || path.join(repoRoot, 'data'), 'library'),
   },
 
+  admin: {
+    /**
+     * Ids Discord autorises sur le tableau de bord (#54). Vide : le proprietaire
+     * de l'application Discord, sans rien a configurer.
+     */
+    userIds: (process.env.ADMIN_USER_IDS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  },
+
   pairing: {
     ttlMs: int('PAIRING_TTL_MS', 5 * 60 * 1000),
   },

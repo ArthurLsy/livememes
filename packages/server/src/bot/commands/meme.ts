@@ -9,6 +9,7 @@ import {
 import { MEME_POSITIONS, type MemePosition, type MemeSize } from '@livememes/shared';
 import { config } from '../../config.ts';
 import { MediaError } from '../../media/cache.ts';
+import { record } from '../../observability/journal.ts';
 import { cooldownRemaining, deliver, hasDropRole, resolveMember, startCooldown } from '../drop.ts';
 
 /** Options d'affichage communes aux trois sous-commandes. */
@@ -207,6 +208,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     await interaction.editReply(
       error instanceof MediaError ? error.message : "Erreur pendant l'envoi du meme.",
     );
-    if (!(error instanceof MediaError)) console.error('[meme] echec du drop', error);
+    if (error instanceof MediaError) record('refus', '[meme]', error.message);
+    else console.error('[meme] echec du drop', error);
   }
 }

@@ -13,6 +13,7 @@ import * as media from '../media/cache.ts';
 import * as hub from '../realtime/hub.ts';
 import { seenBy, trackDrop } from '../realtime/gateway.ts';
 import { isMuted } from '../store/devices.ts';
+import { recordDrop, type DropSource } from '../observability/drops.ts';
 
 const cooldowns = new Map<string, number>();
 
@@ -129,6 +130,7 @@ export async function deliver(
   channel: VoiceBasedChannel,
   options: BuildOptions,
 ): Promise<DeliveryReport> {
+  const startedAt = performance.now();
   const cached = await media.ingest(options.sourceUrl);
   return dispatch(cached, {
     author: {
@@ -138,11 +140,22 @@ export async function deliver(
     },
     guildName: interaction.guild?.name ?? null,
     audience: audienceOf(channel).map((member) => member.id),
-  }, options);
+  }, options, { source: 'discord', prepareMs: Math.round(performance.now() - startedAt) });
+}
+
+/** D'ou vient l'envoi et combien de temps le media a pris, pour les stats (#54). */
+export interface DropTrace {
+  source: DropSource;
+  prepareMs: number | null;
 }
 
 /** Construit le drop d'un media deja en cache et le pousse a l'audience. */
-export function dispatch(cached: media.CachedMedia, sender: DropSender, options: DisplayOptions): DeliveryReport {
+export function dispatch(
+  cached: media.CachedMedia,
+  sender: DropSender,
+  options: DisplayOptions,
+  trace: DropTrace,
+): DeliveryReport {
   const drop: MemeDrop = {
     id: randomUUID(),
     url: cached.url,
@@ -161,6 +174,24 @@ export function dispatch(cached: media.CachedMedia, sender: DropSender, options:
 
   trackDrop(drop.id);
   const result = hub.broadcast(sender.audience, drop, mutedUsers);
+
+  // Synchrone : la ligne existe avant le premier accuse de reception.
+  recordDrop({
+    id: drop.id,
+    at: drop.sentAt,
+    userId: sender.author.id,
+    username: sender.author.username,
+    guildName: sender.guildName,
+    source: trace.source,
+    kind: cached.kind,
+    bytes: cached.bytes,
+    audience: sender.audience.length,
+    reached: result.reached.length,
+    offline: result.offline.length,
+    muted: result.muted.length,
+    screens: result.screens,
+    prepareMs: trace.prepareMs,
+  });
 
   return { drop, audience: sender.audience, ...result };
 }
