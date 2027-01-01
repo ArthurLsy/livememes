@@ -43,6 +43,8 @@ test('dit quoi faire quand l app est fermee', async () => {
     throw new TypeError('Failed to fetch');
   };
   await assert.rejects(appState(), (error) => error.message === APP_CLOSED);
+  // L'app vient de repondre : le reglage est bien allume, c'est l'envoi qui a casse.
+  await assert.rejects(openInEditor(new Blob(['x']), 'a'), /envoi a ete coupe/);
 });
 
 const source = (file) => new URL(`../src/${file}`, import.meta.url);

@@ -72,11 +72,14 @@ test('coupe un fichier trop lourd, annonce ou non', async () => {
   }
 });
 
-test('un refus ou un silence du site laisse essayer depuis la page', async () => {
-  for (const route of ['/refus', '/muet']) {
+test('un refus du site laisse essayer depuis la page, un silence non', async () => {
+  for (const [route, final] of [
+    ['/refus', false],
+    ['/muet', true],
+  ]) {
     await assert.rejects(download(base + route, { stallMs: 100 }), (error) => {
       assert.ok(error instanceof MediaError);
-      assert.equal(error.final, false, route);
+      assert.equal(error.final, final, route);
       return true;
     });
   }
