@@ -3,6 +3,7 @@ import { config } from '../config.ts';
 import type { AdminRuntime } from '../http/admin.ts';
 import * as hub from '../realtime/hub.ts';
 import { isMuted } from '../store/devices.ts';
+import { closeSessionsExcept } from '../store/sessions.ts';
 import { humansOf } from './drop.ts';
 
 /**
@@ -22,11 +23,16 @@ async function dashboardAdmins(client: Client): Promise<string[]> {
   return id ? [id] : [];
 }
 
-/** Au demarrage : dit dans les logs qui a acces, pour reperer un acces mal regle. */
-export async function logDashboardAdmins(client: Client): Promise<void> {
+/**
+ * Au demarrage : ferme les sessions des anciens admins et dit dans les logs qui a
+ * acces. Si Discord ne repond pas, la liste est inconnue : on ne ferme rien.
+ */
+export async function applyDashboardAdmins(client: Client): Promise<void> {
   const ids = await dashboardAdmins(client).catch(() => []);
-  if (ids.length > 0) console.log(`[admin] tableau de bord reserve a ${ids.join(', ')}`);
-  else console.warn('[admin] personne ne peut ouvrir le tableau de bord : renseigne ADMIN_USER_IDS.');
+  if (ids.length > 0) {
+    closeSessionsExcept(ids);
+    console.log(`[admin] tableau de bord reserve a ${ids.join(', ')}`);
+  } else console.warn('[admin] personne ne peut ouvrir le tableau de bord : renseigne ADMIN_USER_IDS.');
 }
 
 /** Latence de la passerelle Discord, null tant qu'elle n'a pas ete mesuree. */

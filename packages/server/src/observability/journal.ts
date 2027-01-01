@@ -9,19 +9,26 @@ import { db } from '../store/db.ts';
 export type JournalLevel = 'erreur' | 'alerte' | 'refus';
 
 const MAX_LENGTH = 500;
+/** Coupe avant le masquage : un client choisit la longueur des adresses qui finissent ici. */
+const MAX_RAW_LENGTH = 2000;
 export const MAX_ROWS = 1000;
 
 /** Retire tout ce qui ressemble a un secret : le journal s'affiche dans un navigateur. */
 export function redact(text: string): string {
   return text
     .replaceAll(config.discord.token, '[masque]')
-    // Token de bot Discord, meme ancien.
-    .replace(/[\w-]{20,}\.[\w-]{5,}\.[\w-]{20,}/g, '[masque]')
+    // Token de bot Discord, meme ancien. Le `(?<!` evite de relire un long mot depuis chaque lettre.
+    .replace(/(?<![\w-])[\w-]{20,}\.[\w-]{5,}\.[\w-]{20,}/g, '[masque]')
     .replace(/\b(Bearer|Bot)\s+[\w.-]{16,}/gi, '$1 [masque]')
     // Les routes de reponse aux interactions contiennent leur token dans le chemin.
     .replace(/((?:webhooks|interactions)\/\d+\/)[\w-]+/g, '$1[masque]')
     // Les URLs signees (CDN Discord) et ?token= : on garde l'adresse sans ses parametres.
-    .replace(/((?:https?|wss?):\/\/[^\s?'"]+|\/ws)\?[^\s'"]+/g, '$1?[masque]');
+    .replace(/((?:https?|wss?):\/\/[^\s?'"]+|\/ws)\?[^\s'"]+/g, '$1?[masque]')
+    .replace(/\b(token|livememes_admin)=(?!\[)[^\s&;'"]+/gi, '$1=[masque]')
+    // Identifiants dans une adresse : https://nom:motdepasse@...
+    .replace(/:\/\/[^\s/@:]+:[^\s/@]+@/g, '://[masque]@')
+    // Jeton d'appareil ou de session seul : 32 octets en base64url.
+    .replace(/(?<![\w-])[\w-]{43}(?![\w-])/g, '[masque]');
 }
 
 function describe(value: unknown): string {
@@ -34,7 +41,7 @@ function describe(value: unknown): string {
 
 export function record(level: JournalLevel, ...parts: unknown[]): void {
   try {
-    const message = redact(parts.map(describe).join(' ')).slice(0, MAX_LENGTH);
+    const message = redact(parts.map(describe).join(' ').slice(0, MAX_RAW_LENGTH)).slice(0, MAX_LENGTH);
     db.prepare('INSERT INTO journal (at, level, message) VALUES (?, ?, ?)').run(Date.now(), level, message);
   } catch {
     // Base indisponible : la console a deja le message, ne surtout pas boucler.

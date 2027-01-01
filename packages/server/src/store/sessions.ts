@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { config } from '../config.ts';
 import { db } from './db.ts';
 
 /**
@@ -51,9 +52,18 @@ export function findSession(token: string, now = Date.now()): AdminUser | null {
   const row = db
     .prepare('SELECT user_id, username FROM admin_sessions WHERE hash = ? AND expires_at >= ?')
     .get(hash(token), now) as { user_id: string; username: string } | undefined;
+  // Revu a chaque requete : retirer un id de ADMIN_USER_IDS coupe aussi ses sessions.
+  const allowed = config.admin.userIds;
+  if (row && allowed.length > 0 && !allowed.includes(row.user_id)) return null;
   return row ? { id: row.user_id, username: row.username } : null;
 }
 
 export function closeSession(token: string): void {
   db.prepare('DELETE FROM admin_sessions WHERE hash = ?').run(hash(token));
+}
+
+/** Ferme les sessions des personnes qui ne sont plus admin (proprietaire du bot change, par exemple). */
+export function closeSessionsExcept(userIds: string[]): void {
+  const marks = userIds.map(() => '?').join(', ');
+  db.prepare(`DELETE FROM admin_sessions WHERE user_id NOT IN (${marks})`).run(...userIds);
 }

@@ -343,7 +343,28 @@ export function createApp(options: AppOptions = {}): express.Express {
     res.sendFile(found.file);
   });
 
+  app.use(refuseBadRequest);
+
   return app;
+}
+
+/**
+ * Requete illisible (JSON casse, adresse mal encodee...) : reponse courte, sans rien
+ * ecrire dans le journal. Sinon n'importe quel robot y noierait les vraies erreurs.
+ */
+function refuseBadRequest(error: unknown, req: express.Request, res: express.Response, next: express.NextFunction): void {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const { status = 500, headers = {} } = error as { status?: number; headers?: Record<string, string> };
+  const known = status >= 400 && status < 500;
+  if (!known) console.error('[http] erreur inattendue', error);
+  // Comme Express : les en-tetes prevus pour la reponse normale (cache, type) ne valent plus.
+  for (const name of res.getHeaderNames()) res.removeHeader(name);
+  if (known) res.set(headers);
+  res.status(known ? status : 500).json({ error: known ? 'Requete invalide.' : 'Erreur du serveur.' });
+  req.resume();
 }
 
 /**

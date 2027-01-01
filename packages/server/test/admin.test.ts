@@ -15,6 +15,7 @@ process.env.DISCORD_CLIENT_ID = 'test-client';
 process.env.DATA_DIR = tmpData;
 process.env.PORT = '0';
 process.env.PUBLIC_URL = 'https://memes.example';
+process.env.ADMIN_USER_IDS = '500000000000000001';
 delete process.env.LIBRARY_DIR;
 
 const { createApp } = await import('../src/http/app.ts');
@@ -137,6 +138,18 @@ describe('acces au tableau de bord', () => {
     assert.equal((await call('/overview')).status, 401);
   });
 
+  it('coupe les sessions de ceux qui ne sont plus admin', async () => {
+    const open = (id: string) => sessions.redeemLoginCode(sessions.createLoginCode({ id, username: 'Ancien' }).code)!.token;
+    const old = open('500000000000000002');
+    const refused = await call('/clear', { method: 'POST', headers: { cookie: `livememes_admin=${old}` } });
+    assert.equal(refused.status, 401);
+
+    sessions.closeSessionsExcept([ADMIN.id]);
+    const left = db.prepare('SELECT user_id FROM admin_sessions').all() as { user_id: string }[];
+    assert.deepEqual(left.map((row) => row.user_id), [ADMIN.id]);
+    assert.equal((await call('/overview')).status, 200);
+  });
+
   it('ne stocke pas le secret de session en clair', () => {
     const rows = JSON.stringify(db.prepare('SELECT * FROM admin_sessions').all());
     assert.ok(!rows.includes(cookie.split('=')[1]!));
@@ -216,12 +229,34 @@ describe('journal', () => {
       `https://discord.com/api/v10/webhooks/123/${'z'.repeat(60)}/messages`,
       '/ws?token=abcdef',
       signed,
+      'y'.repeat(43),
+      'token=abcdef',
+      'livememes_admin=abcdef',
+      'https://nom:abcdef@exemple.fr/x',
     ]) {
       const clean = journal.redact(`avant ${secret} apres`);
       assert.match(clean, /\[masque\]/, secret);
       assert.doesNotMatch(clean, /jeton-du|x{10}|y{10}|z{10}|abcdef|hm=def/);
       assert.ok(clean.endsWith(' apres'));
     }
+  });
+
+  it('ne bloque pas le serveur sur un texte tres long', () => {
+    const startedAt = performance.now();
+    for (const text of ['a'.repeat(15_000), 'a-'.repeat(7_500), 'http://'.repeat(2_000), 'a.'.repeat(7_500)]) {
+      journal.record('erreur', text);
+    }
+    assert.ok(performance.now() - startedAt < 200);
+  });
+
+  it('repond aux requetes illisibles sans remplir le journal', async () => {
+    const broken = await fetch(`${baseUrl}/api/pair`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{casse',
+    });
+    assert.equal(broken.status, 400);
+    assert.deepEqual(await broken.json(), { error: 'Requete invalide.' });
+    assert.equal((await fetch(`${baseUrl}/media/%E0%A4%A${'a'.repeat(10_000)}`)).status, 400);
+    assert.deepEqual((await json('/journal')).entries, []);
   });
 
   it('liste les erreurs, sans la pile ni le contenu des objets', async () => {
