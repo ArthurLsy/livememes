@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('livememes', {
   pair: (code: string) => ipcRenderer.invoke('app:pair', { code }),
   unlink: () => ipcRenderer.invoke('app:unlink'),
   setSettings: (patch: Record<string, unknown>) => ipcRenderer.invoke('app:setSettings', patch),
+  pauseShortcuts: (on: boolean) => ipcRenderer.invoke('app:pauseShortcuts', on),
+  chooseShortcut: (accelerator: string) => ipcRenderer.invoke('app:chooseShortcut', accelerator),
   preview: () => ipcRenderer.invoke('app:preview'),
   openEditor: () => ipcRenderer.invoke('app:openEditor'),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
@@ -60,6 +62,10 @@ contextBridge.exposeInMainWorld('editor', {
   save: (job: unknown) => ipcRenderer.invoke('editor:save', job),
   send: (job: unknown, options: unknown) => ipcRenderer.invoke('editor:send', job, options),
   reveal: () => ipcRenderer.invoke('editor:reveal'),
+  /** Fenetre cachee par le raccourci (#60). */
+  onHidden: (handler: () => void) => {
+    ipcRenderer.on('editor:hidden', () => handler());
+  },
   onProgress: (handler: (fraction: number | null) => void) => {
     ipcRenderer.on('editor:progress', (_event, fraction: number | null) => handler(fraction));
   },

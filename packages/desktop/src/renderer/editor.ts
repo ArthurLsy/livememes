@@ -87,6 +87,7 @@ declare global {
       save(job: RenderJob): Promise<Result<{ name: string; dir: string }>>;
       send(job: RenderJob, options: SendOptions): Promise<Result<{ report: DropUploadResponse }>>;
       reveal(): Promise<void>;
+      onHidden(handler: () => void): void;
       onProgress(handler: (fraction: number | null) => void): void;
       onState(handler: (state: EditorState) => void): void;
     };
@@ -1479,6 +1480,13 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (video.paused) play();
   else pause();
+});
+
+// Editeur cache par son raccourci (#60) : on ne laisse pas un son tourner dans le jeu.
+window.editor.onHidden(() => {
+  pause();
+  stopSound();
+  stopPreview();
 });
 
 // I et O : debut et fin du clip sur la tete de lecture, comme dans un logiciel de montage.

@@ -13,11 +13,13 @@ import {
 } from 'electron';
 import type { PairResponse } from '@livememes/shared';
 import { pairErrorMessage } from '../renderer/onboarding.ts';
+import { clearShortcut } from '../renderer/shortcut.ts';
 import * as store from './store.ts';
 import * as overlay from './overlay.ts';
 import * as settingsWindow from './settings-window.ts';
 import * as editor from './editor.ts';
 import * as editorWindow from './editor-window.ts';
+import * as editorShortcut from './editor-shortcut.ts';
 import * as updater from './updater.ts';
 import { Connection, type ConnectionStatus } from './connection.ts';
 
@@ -42,7 +44,7 @@ let quitting = false;
  * quand on ne peut pas viser la croix (et sous Linux, ou elle n'existe pas).
  * Trois modificateurs : Ctrl+Shift+X est deja pris par VS Code et d'autres.
  */
-const CLEAR_SHORTCUT = 'CommandOrControl+Alt+Shift+X';
+const CLEAR_SHORTCUT = clearShortcut(process.platform);
 let clearShortcutActive = false;
 
 /** Efface les memes de cet appareil seulement, file d'attente comprise. */
@@ -71,6 +73,11 @@ function appState() {
     presenceSide: settings.presenceSide,
     presenceSize: settings.presenceSize,
     presenceDisplay: settings.presenceDisplay,
+    editorShortcutOn: settings.editorShortcutOn,
+    editorShortcut: settings.editorShortcut,
+    /** Faux si une autre appli tient deja la combinaison. */
+    editorShortcutActive: editorShortcut.active() !== null,
+    platform: process.platform,
     closeSupported: overlay.CLOSE_SUPPORTED,
     onboarded: settings.onboarded,
     status: lastStatus,
@@ -153,7 +160,12 @@ function renderTray(): void {
       },
       { type: 'separator' },
       { label: 'Apercu', click: () => overlay.preview() },
-      { label: 'Editeur...', click: () => editorWindow.open() },
+      {
+        label: 'Editeur...',
+        accelerator: editorShortcut.active() ?? undefined,
+        registerAccelerator: false,
+        click: () => editorWindow.open(),
+      },
       { label: 'Reglages...', click: () => settingsWindow.open() },
       { type: 'separator' },
       ...(updateItem ? [updateItem, { type: 'separator' } as const] : []),
@@ -261,6 +273,10 @@ app.whenReady().then(() => {
   clearShortcutActive = globalShortcut.register(CLEAR_SHORTCUT, clearLocal);
   if (!clearShortcutActive) console.warn(`[overlay] raccourci ${CLEAR_SHORTCUT} indisponible`);
 
+  editorShortcut.sync();
+  // Fenetre fermee en plein choix : les raccourcis reprennent.
+  settingsWindow.onClosed(() => editorShortcut.pause(false));
+
   renderTray();
 
   if (store.get().token) {
@@ -293,8 +309,12 @@ app.whenReady().then(() => {
     if (patch.presenceDisplay !== undefined && patch.presenceDisplay !== null && !Number.isInteger(patch.presenceDisplay)) {
       delete patch.presenceDisplay;
     }
+    if (patch.editorShortcutOn !== undefined && typeof patch.editorShortcutOn !== 'boolean') delete patch.editorShortcutOn;
+    // Les touches passent par app:chooseShortcut, qui verifie qu'elles sont libres.
+    delete patch.editorShortcut;
     store.update(patch);
 
+    if (patch.editorShortcutOn !== undefined) editorShortcut.sync();
     if (patch.muted !== undefined && patch.muted !== previous.muted) {
       connection.send({ t: 'setMuted', muted: patch.muted });
     }
@@ -310,6 +330,14 @@ app.whenReady().then(() => {
 
     broadcastState();
     return appState();
+  });
+
+  ipcMain.handle('app:pauseShortcuts', (_event, on: unknown) => editorShortcut.pause(on === true));
+
+  ipcMain.handle('app:chooseShortcut', (_event, accelerator: unknown) => {
+    const result = editorShortcut.choose(accelerator);
+    broadcastState();
+    return result;
   });
 
   ipcMain.handle('app:preview', () => overlay.preview());

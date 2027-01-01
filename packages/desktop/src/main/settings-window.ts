@@ -2,6 +2,7 @@ import path from 'node:path';
 import { BrowserWindow, screen } from 'electron';
 
 let window: BrowserWindow | null = null;
+const closedHandlers: (() => void)[] = [];
 
 export function open(): BrowserWindow {
   if (window && !window.isDestroyed()) {
@@ -12,11 +13,11 @@ export function open(): BrowserWindow {
 
   window = new BrowserWindow({
     // Taille du contenu, barre de titre exclue : celle de la maquette, plus la
-    // croix de fermeture, la position en haut a gauche, le bouton de l'editeur
+    // croix de fermeture, la position en haut a gauche, l'editeur et son raccourci
     // et la liste des ecrans en mode "Choisir". Plafonnee a l'ecran : sur un
     // portable, la page defile.
     width: 520,
-    height: Math.min(1072, screen.getPrimaryDisplay().workAreaSize.height - 40),
+    height: Math.min(1156, screen.getPrimaryDisplay().workAreaSize.height - 40),
     useContentSize: true,
     resizable: false,
     title: 'LiveMemes',
@@ -34,6 +35,7 @@ export function open(): BrowserWindow {
   void window.loadFile(path.join(__dirname, '../renderer/settings.html'));
   window.on('closed', () => {
     window = null;
+    for (const handler of closedHandlers) handler();
   });
 
   return window;
@@ -42,6 +44,10 @@ export function open(): BrowserWindow {
 /** Pousse l'etat courant vers la fenetre de reglages si elle est ouverte. */
 export function push(channel: string, payload: unknown): void {
   if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
+}
+
+export function onClosed(handler: () => void): void {
+  closedHandlers.push(handler);
 }
 
 export function isOpen(): boolean {

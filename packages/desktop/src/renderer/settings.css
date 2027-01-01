@@ -540,6 +540,33 @@ button:disabled { opacity: 0.5; cursor: default; }
 .presence-note { font-size: 12px; }
 
 /* -------------------------------------------------------------------------- */
+/* Raccourci de l'editeur (#60)                                               */
+/* -------------------------------------------------------------------------- */
+
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shortcut__keys {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: var(--r-small);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.shortcut__keys.is-set { color: var(--lime); font-family: var(--font-display); }
+.shortcut__keys.is-recording { outline: 2px dashed var(--accent-soft); outline-offset: -2px; color: var(--text); }
+
+.shortcut__error { color: var(--red-text); font-size: 13px; font-weight: 600; }
+.shortcut__note { font-size: 12px; }
+
+/* -------------------------------------------------------------------------- */
 /* Ecrans                                                                     */
 /* -------------------------------------------------------------------------- */
 

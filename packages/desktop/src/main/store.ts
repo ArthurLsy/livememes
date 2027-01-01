@@ -44,6 +44,10 @@ export interface Settings {
   presenceSize: PresenceSize;
   /** Ecran de la colonne (`display.id`) ; null ou debranche : l'ecran principal. */
   presenceDisplay: number | null;
+  /** Raccourci global qui ouvre l'editeur par-dessus le jeu (#60), eteint par defaut. */
+  editorShortcutOn: boolean;
+  /** Touches choisies, au format Electron ("Control+Shift+E") ; null tant que rien n'est choisi. */
+  editorShortcut: string | null;
   /** Appareil deja lie au moins une fois : le tutoriel saute alors la bienvenue. */
   onboarded: boolean;
   /** Dossier ou l'editeur enregistre les memes, choisi au premier enregistrement. */
@@ -63,6 +67,8 @@ const DEFAULTS: Settings = {
   presenceSide: 'right',
   presenceSize: 'medium',
   presenceDisplay: null,
+  editorShortcutOn: false,
+  editorShortcut: null,
   onboarded: false,
   exportDir: null,
 };
