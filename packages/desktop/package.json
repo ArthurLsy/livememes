@@ -34,7 +34,10 @@
     "productName": "LiveMemes",
     "icon": "assets/icon.png",
     "files": ["dist/**/*", "assets/**/*"],
-    "extraResources": [{ "from": "vendor/ffmpeg/${os}-${arch}", "to": "ffmpeg" }],
+    "extraResources": [
+      { "from": "vendor/ffmpeg/${os}-${arch}", "to": "ffmpeg" },
+      { "from": "../extension/src", "to": "extension" }
+    ],
     "directories": { "output": "release" },
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
     "npmRebuild": false,

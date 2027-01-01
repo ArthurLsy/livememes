@@ -13,11 +13,11 @@ export function open(): BrowserWindow {
 
   window = new BrowserWindow({
     // Taille du contenu, barre de titre exclue : celle de la maquette, plus la
-    // croix de fermeture, la position en haut a gauche, l'editeur et son raccourci
+    // croix de fermeture, la position en haut a gauche, l'editeur, son raccourci, l'extension
     // et la liste des ecrans en mode "Choisir". Plafonnee a l'ecran : sur un
     // portable, la page defile.
     width: 520,
-    height: Math.min(1156, screen.getPrimaryDisplay().workAreaSize.height - 40),
+    height: Math.min(1240, screen.getPrimaryDisplay().workAreaSize.height - 40),
     useContentSize: true,
     resizable: false,
     title: 'LiveMemes',

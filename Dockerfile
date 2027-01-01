@@ -13,6 +13,7 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/server/package.json packages/server/
 COPY packages/desktop/package.json packages/desktop/
+COPY packages/extension/package.json packages/extension/
 
 # --ignore-scripts empeche le postinstall d'Electron de telecharger 200 Mo de binaire
 # pour rien (il est en devDependency du package desktop, hors scope de cette image).

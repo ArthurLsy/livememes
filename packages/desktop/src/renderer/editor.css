@@ -281,6 +281,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   font-weight: 700;
 }
 
+/* Nom venu du web : parfois un long mot sans espace. */
+.offer__name { color: var(--text); overflow-wrap: anywhere; }
+
 .offer__actions {
   display: flex;
   justify-content: flex-end;

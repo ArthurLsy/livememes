@@ -86,6 +86,9 @@ converti en traces.
   dents de scie, pilotable au clavier (fleches, Page, Debut/Fin).
 - **Choix d'un raccourci** `.shortcut` : touches en citron (Unbounded), contour
   violet en pointilles pendant qu'on attend l'appui, erreur en rouge dessous.
+- **Marche a suivre** `.guide` : etapes numerotees en citron (Unbounded),
+  adresses a taper dans un cartouche `<code>` selectionnable, boutons dessous,
+  erreur en rouge au-dessus des etapes.
 - **Notice** `.notice` : bandeau rouge translucide pour un etat a expliquer
   (deconnexion, appareil revoque).
 - **Avatar** `.avatar` : initiale nuit sur citron, l'avatar Discord par-dessus
@@ -127,6 +130,9 @@ converti en traces.
   glisse (curseur main) ; cadre trop etroit, les poignees passent dehors. Piste son violette
   (hachuree quand coupee), piste texte `--accent-soft` avec texte nuit. Tete de
   lecture rouge.
+- **Question** `.offer` : fenetre modale cerclee de violet, pastille citron,
+  choix sans risque a gauche avec le focus (proposer la banque, remplacer le
+  media ouvert par celui du navigateur).
 - **Pied** : statut (citron = reussi, `--red-text` = erreur), barre
   d'avancement citron, "Enregistrer" gris et "Envoyer" citron.
 - Les couleurs proposees pour le texte du meme (`TEXT_COLORS` dans

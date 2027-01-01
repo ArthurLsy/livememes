@@ -264,6 +264,33 @@
           <p class="muted shortcut__note" id="shortcutNote"></p>
         </section>
 
+        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="browserExtension">
+          <span class="tile__icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3" /><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01M12 11.5v5M9.8 14.5l2.2 2.2 2.2-2.2" /></svg>
+          </span>
+          <span class="tile__text">
+            <span class="tile__title">Extension navigateur</span>
+            <span class="tile__sub">Clic droit sur une image pour l'ouvrir dans l'editeur</span>
+          </span>
+          <span class="tile__track"><span class="tile__knob"></span></span>
+        </button>
+
+        <section class="card panel" id="extensionOptions" hidden>
+          <div class="panel__head"><h2>Installer l'extension</h2></div>
+          <p class="guide__error" id="extensionError" role="alert" hidden></p>
+          <ol class="guide">
+            <li><span>Dans ton navigateur, ouvre <code>chrome://extensions</code> ou <code>edge://extensions</code>.</span></li>
+            <li><span>Active le <strong>mode developpeur</strong>.</span></li>
+            <li><span>Clique sur <strong>Charger l'extension non empaquetee</strong>.</span></li>
+            <li><span>Choisis le dossier de l'extension. Colle son chemin si tu ne le trouves pas.</span></li>
+          </ol>
+          <div class="guide__actions">
+            <button type="button" class="btn btn--accent press" id="extensionFolder">Ouvrir le dossier</button>
+            <button type="button" class="btn press" id="extensionCopy">Copier le chemin</button>
+          </div>
+          <p class="muted guide__note">A faire une seule fois. Marche avec Chrome, Edge, Brave, Opera et Vivaldi.</p>
+        </section>
+
         <section class="card panel">
           <div class="panel__head">
             <h2 id="screensTitle">Ecrans d'affichage</h2>

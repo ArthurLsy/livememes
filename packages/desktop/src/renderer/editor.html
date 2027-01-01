@@ -239,6 +239,23 @@
       </form>
     </dialog>
 
+    <dialog class="offer card" id="incomingDialog" aria-labelledby="incomingTitle" aria-describedby="incomingText">
+      <div class="offer__form">
+        <div class="offer__badge" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 4v10M7.5 10l4.5 4.5L16.5 10M5 19h14" /></svg>
+        </div>
+        <h2 id="incomingTitle">Remplacer le media ouvert ?</h2>
+        <p class="muted" id="incomingText">
+          Ton navigateur envoie <strong class="offer__name" id="incomingName"></strong>.
+          Il prendra la place du media ouvert. Ton texte et le son ajoute restent.
+        </p>
+        <div class="offer__actions">
+          <button type="button" class="btn btn--big press" id="incomingKeep">Garder mon montage</button>
+          <button type="button" class="btn btn--lime btn--big press" id="incomingReplace">Remplacer</button>
+        </div>
+      </div>
+    </dialog>
+
     <script src="editor.js"></script>
   </body>
 </html>

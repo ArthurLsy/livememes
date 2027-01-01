@@ -11,6 +11,9 @@ import { MAX_CLIP_SECONDS, MAX_IMAGE_SECONDS, type Range } from '../renderer/edi
  */
 export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
+/** Une image est transmise au renderer en memoire : au-dela, on refuse. */
+export const MAX_IMAGE_INPUT_BYTES = 60 * 1024 * 1024;
+
 export type SourceKind = 'video' | 'gif' | 'photo';
 
 /**

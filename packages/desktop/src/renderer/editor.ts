@@ -74,6 +74,10 @@ declare global {
       getState(): Promise<EditorState>;
       open(): Promise<Result<{ source: OpenedSource }> | null>;
       openFile(file: File): Promise<Result<{ source: OpenedSource }>>;
+      incoming(): Promise<{ id: string; name: string } | null>;
+      openIncoming(id: string): Promise<Result<{ source: OpenedSource }> | null>;
+      dropIncoming(id: string): Promise<void>;
+      onIncoming(handler: () => void): void;
       chooseDir(): Promise<EditorState>;
       library(): Promise<Result<{ videos: LibraryVideo[] }>>;
       openLibrary(id: string): Promise<Result<{ source: OpenedSource }>>;
@@ -311,8 +315,23 @@ async function load(result: Result<{ source: OpenedSource }> | null): Promise<vo
   }
 }
 
-$<HTMLButtonElement>('pickButton').addEventListener('click', async () => load(await window.editor.open()));
-$<HTMLButtonElement>('openButton').addEventListener('click', async () => load(await window.editor.open()));
+/**
+ * Une ouverture a la fois. Le navigateur peut envoyer un media pendant qu'un
+ * autre se charge (#63) : sans cette file, les deux se melangeraient.
+ */
+let opening: Promise<void> = Promise.resolve();
+
+function enqueue(task: () => Promise<void>): Promise<void> {
+  opening = opening.then(task).catch((error: unknown) => {
+    console.error(error);
+    setStatus("L'ouverture a echoue. Reessaie.", 'error');
+  });
+  return opening;
+}
+
+const pickFile = () => void enqueue(async () => load(await window.editor.open()));
+$<HTMLButtonElement>('pickButton').addEventListener('click', pickFile);
+$<HTMLButtonElement>('openButton').addEventListener('click', pickFile);
 
 // Glisser-deposer sur toute la fenetre ; la navigation vers le fichier est bloquee par le main.
 window.addEventListener('dragover', (event) => {
@@ -326,7 +345,7 @@ window.addEventListener('drop', async (event) => {
   event.preventDefault();
   document.body.classList.remove('dragging');
   const file = event.dataTransfer?.files[0];
-  if (file && !busy) await load(await window.editor.openFile(file));
+  if (file && !busy) await enqueue(async () => load(await window.editor.openFile(file)));
 });
 
 /* -------------------------------------------------------------------------- */
@@ -576,7 +595,7 @@ async function pickFromLibrary(video: LibraryVideo): Promise<void> {
     setProgress(false);
     renderButtons();
   }
-  await load(result);
+  await enqueue(() => load(result));
 }
 
 $<HTMLButtonElement>('libraryButton').addEventListener('click', () => void openLibrary());
@@ -1778,6 +1797,71 @@ $<HTMLButtonElement>('dirButton').addEventListener('click', async () => {
   app = await window.editor.chooseDir();
   renderButtons();
 });
+
+/* -------------------------------------------------------------------------- */
+/* Extension navigateur (#63)                                                 */
+/* -------------------------------------------------------------------------- */
+
+const incomingDialog = $<HTMLDialogElement>('incomingDialog');
+/** Media annonce par la fenetre de remplacement. */
+let askedId: string | null = null;
+let incomingTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Prend le media recu, ou demande d'abord si un montage est deja ouvert. */
+async function checkIncoming(): Promise<void> {
+  clearTimeout(incomingTimer);
+  if (busy) {
+    // Un export ou un telechargement vient de demarrer : on attend qu'il finisse.
+    incomingTimer = setTimeout(() => void enqueue(checkIncoming), 400);
+    return;
+  }
+  const next = await window.editor.incoming();
+  if (!next) return;
+  if (!source) return openIncoming(next.id);
+  askedId = next.id;
+  $<HTMLElement>('incomingName').textContent = next.name;
+  if (!incomingDialog.open) incomingDialog.showModal();
+}
+
+async function openIncoming(id: string): Promise<void> {
+  const result = await window.editor.openIncoming(id);
+  if (!result) return;
+  closeLibrary();
+  closeSoundLibrary();
+  if (offerDialog.open) offerDialog.close();
+  await load(result);
+}
+
+/** Ferme la fenetre et rend le media auquel elle repondait. */
+function answerIncoming(): string | null {
+  const id = askedId;
+  askedId = null;
+  incomingDialog.close();
+  return id;
+}
+
+function keepEdit(): void {
+  const id = answerIncoming();
+  if (id) void window.editor.dropIncoming(id);
+}
+
+$<HTMLButtonElement>('incomingReplace').addEventListener('click', () => {
+  const id = answerIncoming();
+  if (id) void enqueue(() => openIncoming(id));
+});
+$<HTMLButtonElement>('incomingKeep').addEventListener('click', keepEdit);
+incomingDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  keepEdit();
+});
+// Un second Echap peut fermer la fenetre sans passer par `cancel`.
+incomingDialog.addEventListener('close', () => {
+  if (!incomingDialog.open) keepEdit();
+});
+
+window.editor.onIncoming(() => void enqueue(checkIncoming));
+// Editeur ouvert par l'extension : le media est arrive avant la page.
+void enqueue(checkIncoming);
 
 /* -------------------------------------------------------------------------- */
 /* Demarrage                                                                  */
