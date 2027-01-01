@@ -7,11 +7,15 @@
 
 (() => {
   let last = null;
+  const onTwitter = /(^|\.)(x|twitter)\.com$/.test(location.hostname);
 
   addEventListener(
     'contextmenu',
     (event) => {
       last = { x: event.clientX, y: event.clientY, path: event.composedPath() };
+      // Twitter remplace le menu du navigateur par le sien sur ses videos : sans ca,
+      // le notre n'apparait jamais. Ailleurs, le choix du site est respecte.
+      if (onTwitter && findMedia()?.kind === 'video') event.stopImmediatePropagation();
     },
     true,
   );
@@ -30,6 +34,20 @@
       return url ? { url: new URL(url, document.baseURI).href, kind: 'image' } : null;
     }
     return null;
+  }
+
+  const fileOf = (url) => url.split('?')[0].replace(/\.\w+$/, '');
+
+  /** Sur Twitter, une video qui ne joue pas encore se cache derriere une image. */
+  function twitterMediaOf(element) {
+    const media = mediaOf(element);
+    if (!media) return null;
+    if (media.kind === 'video') return { ...media, url: media.url || element.poster };
+    const video = [...document.querySelectorAll('video')].find(
+      ({ poster }) => poster && fileOf(poster) === fileOf(media.url),
+    );
+    if (video) return { url: video.currentSrc || video.poster, kind: 'video' };
+    return /_video_thumb\//.test(media.url) ? { ...media, kind: 'video' } : media;
   }
 
   function backgroundOf(element) {
@@ -72,7 +90,7 @@
     const roots = [document, ...path.filter((node) => node instanceof ShadowRoot)];
 
     for (const element of [...stack, ...hiddenAt(roots, x, y)]) {
-      const media = mediaOf(element);
+      const media = onTwitter ? twitterMediaOf(element) : mediaOf(element);
       if (media) return media;
     }
     // En dernier : un fond est souvent decoratif. Celui de la page ne compte pas.

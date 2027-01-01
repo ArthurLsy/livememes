@@ -9,11 +9,19 @@ import {
   MAX_VIDEO_BYTES,
   MediaError,
   STALL_MS,
+  TooLargeError,
   download,
   nameFromUrl,
   prepare,
   tooLarge,
 } from './media.js';
+import {
+  findVideoFiles,
+  gifAddress,
+  isTwitter,
+  largestFirst,
+  photoAddresses,
+} from './twitter.js';
 
 const MENU_ID = 'livememes-open';
 const NO_MEDIA = "Pas d'image ni de video a cet endroit.";
@@ -61,9 +69,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 async function send(info, tabId) {
   const frameId = info.frameId ?? 0;
-  const media = info.mediaType
-    ? { url: info.srcUrl ?? '', kind: info.mediaType }
-    : await chrome.tabs.sendMessage(tabId, { type: 'livememes:media' }, { frameId }).catch(() => null);
+  const twitter = isTwitter(info.frameUrl ?? info.pageUrl);
+  const named = info.mediaType ? { url: info.srcUrl ?? '', kind: info.mediaType } : null;
+  // Sur Twitter, l'image que designe le navigateur est parfois l'attente d'une video.
+  const media =
+    named && !twitter
+      ? named
+      : ((await chrome.tabs
+          .sendMessage(tabId, { type: 'livememes:media' }, { frameId })
+          .catch(() => null)) ?? named);
   if (!media) throw new MediaError(NO_MEDIA);
   if (!media.url) throw new MediaError(media.kind === 'video' ? STREAMING : NO_MEDIA);
 
@@ -71,8 +85,49 @@ async function send(info, tabId) {
   await appState();
   await notify(tabId, 'Envoi vers LiveMemes...', 'busy');
 
-  const file = await readMedia(media, tabId, frameId);
-  await openInEditor(file, nameFromUrl(media.url));
+  const { kind } = media;
+  const addresses =
+    twitter && kind === 'video'
+      ? await twitterVideo(media.url, tabId, frameId)
+      : kind === 'image'
+        ? photoAddresses(media.url)
+        : [media.url];
+  const file = await readFirst(addresses, kind, tabId, frameId);
+  // Les fichiers de Twitter portent un code illisible en guise de nom.
+  const label = kind === 'video' ? 'Video Twitter' : 'Image Twitter';
+  await openInEditor(file, twitter ? label : nameFromUrl(media.url));
+}
+
+/** Adresses du fichier complet d'une video ou d'un GIF de Twitter. */
+async function twitterVideo(url, tabId, frameId) {
+  const gif = gifAddress(url);
+  if (gif) return [gif];
+  const [{ result }] = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] },
+    // Les donnees du lecteur ne sont visibles que des scripts de la page.
+    world: 'MAIN',
+    func: findVideoFiles,
+    args: [url],
+  });
+  // Rien pour un direct : il n'existe pas de fichier.
+  if (!result?.length) throw new MediaError(STREAMING);
+  return largestFirst(result);
+}
+
+/** Lit la premiere adresse qui convient, et rend l'erreur de la meilleure sinon. */
+async function readFirst(addresses, kind, tabId, frameId) {
+  let failure;
+  for (const url of addresses) {
+    try {
+      return await readMedia({ url, kind }, tabId, frameId);
+    } catch (error) {
+      const next =
+        error instanceof TooLargeError || (error instanceof MediaError && !error.final);
+      if (!next) throw error;
+      failure ??= error;
+    }
+  }
+  throw failure;
 }
 
 /** Lit le media depuis l'extension, sinon depuis la page qui l'affiche. */

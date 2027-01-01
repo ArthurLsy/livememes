@@ -259,6 +259,12 @@ A installer une fois :
 
 L'extension se met a jour avec l'app, au redemarrage du navigateur. Les videos en
 streaming (YouTube, Twitch...) ne se recuperent pas : le site ne donne pas de fichier.
+
+Sur Twitter (X), les photos arrivent en taille d'origine, et les videos et GIF dans la
+plus grande taille que l'editeur accepte, y compris depuis un tweet integre a un autre
+site. Sur une video, le menu du navigateur remplace celui de Twitter. Les directs ne se
+recuperent pas.
+
 Firefox n'est pas pris en charge, il refuse une extension non signee.
 
 ### Banque de memes
@@ -407,7 +413,8 @@ Couvre l'appairage, le relais WebSocket (livraison multi-ecrans, sourdine, cible
 hors ligne), l'envoi direct depuis l'editeur et le service de medias, sans avoir
 besoin d'un vrai bot Discord. Cote desktop : la logique de l'overlay, la timeline
 de l'editeur, son raccourci clavier et les commandes ffmpeg qu'il genere. Cote
-extension : reconnaissance des formats, telechargement borne et liaison avec l'app.
+extension : reconnaissance des formats, telechargement borne, medias de Twitter et liaison
+avec l'app.
 
 ## Limites connues
 
