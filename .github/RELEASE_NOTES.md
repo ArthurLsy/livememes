@@ -5,6 +5,17 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **Deplace-toi librement dans une longue video** : dans l'editeur, glisse la
+  tete de lecture ou tu veux, meme hors du clip. Espace amene le clip a cet
+  endroit et lance la lecture, "Annuler" le remet a sa place.
+- **Deplace le clip en entier** : attrape-le et glisse-le, le texte et le son
+  ajoute suivent. `I` et `O` posent son debut et sa fin sur la tete de lecture.
+- **Apercu plus fluide** quand tu te deplaces dans une video.
+- **Tableau de bord pour le proprietaire du bot** : `/livememes admin` ouvre une
+  page privee avec les stats, les perfs, la banque, les appareils et le journal.
+
+Deja dans la 0.6.2 :
+
 - **Correctif : la banque de memes ne rame plus** : meme avec beaucoup de
   memes, elle s'ouvre et defile de facon fluide. Chaque meme affiche une
   miniature, gardee sur ton ordinateur pour les ouvertures suivantes, et la
