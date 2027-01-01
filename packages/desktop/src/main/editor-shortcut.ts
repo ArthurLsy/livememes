@@ -66,6 +66,8 @@ export function choose(accelerator: unknown): { ok: true } | { ok: false; error:
     }
     release();
     registered = accelerator;
+    // Touches encore enfoncees : leur repetition ne doit pas ouvrir l'editeur.
+    lastPress = Date.now();
   }
   store.update({ editorShortcut: accelerator, editorShortcutOn: true });
   return { ok: true };

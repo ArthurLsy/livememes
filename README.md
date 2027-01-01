@@ -233,7 +233,7 @@ ouvre une fenetre de montage rapide, facon story :
 **En plein jeu.** "Editeur en plein jeu", dans les reglages de l'app, ouvre
 l'editeur par-dessus le jeu avec un raccourci clavier. C'est eteint par defaut :
 allume-le, puis appuie sur les touches de ton choix (`Ctrl+Shift+E`, `F8`...). Le
-meme raccourci cache l'editeur, le montage reste en place. L'app refuse les
+meme raccourci, ou un retour au jeu, cache l'editeur ; le montage reste en place. L'app refuse les
 combinaisons dont les autres logiciels ont besoin (`Ctrl+C`, `Alt+F4`, `AltGr`) et
 celles qu'une autre app utilise deja. Un jeu en plein ecran exclusif peut se
 reduire : passe-le en fenetre sans bordure.

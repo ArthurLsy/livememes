@@ -502,6 +502,11 @@ function applyShortcut(state: AppState): void {
   else shortcutKeys.textContent = label ?? 'Aucun raccourci choisi';
   shortcutButton.textContent = recording ? 'Annuler' : chosen ? 'Changer' : 'Choisir';
 
+  // Une appli qui tient deja la combinaison avale les touches : on ne voit rien passer.
+  $<HTMLElement>('shortcutNote').textContent = recording
+    ? 'Rien ne se passe ? Ce raccourci est surement deja pris par une autre appli. Essaies-en un autre.'
+    : 'Le meme raccourci te ramene au jeu, ton montage est garde. Si le jeu se reduit, passe-le en fenetre sans bordure.';
+
   const taken = chosen && !state.editorShortcutActive ? 'Ce raccourci est pris par une autre appli. Choisis-en un autre.' : null;
   const error = shortcutRefusal ?? (recording ? null : taken);
   const line = $<HTMLElement>('shortcutError');

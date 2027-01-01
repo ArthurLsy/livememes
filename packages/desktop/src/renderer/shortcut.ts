@@ -68,6 +68,7 @@ function refusal(modifiers: Modifier[], key: string, platform: string): string |
   if ([...modifiers, key].join('+') === clearShortcut(platform)) {
     return 'Ce raccourci ferme deja les memes affiches. Choisis-en un autre.';
   }
+  if (key === 'F12' && platform === 'win32') return 'Windows se reserve F12. Choisis une autre touche F.';
   if (/^F\d+$/.test(key)) {
     return key === 'F4' && has('Alt') ? 'Alt + F4 ferme les fenetres. Choisis-en un autre.' : null;
   }
@@ -75,6 +76,10 @@ function refusal(modifiers: Modifier[], key: string, platform: string): string |
   // Sous Windows, AltGr vaut Ctrl+Alt : Ctrl+Alt+0 empecherait d'ecrire @ partout.
   if (platform === 'win32' && /^[A-Z0-9]$/.test(key) && has('Control') && has('Alt') && !has('Shift')) {
     return 'Ctrl + Alt bloquerait des caracteres comme @ ou #. Ajoute Maj.';
+  }
+  // Sur Mac, Option et Option+Maj ecrivent des caracteres : | et [ sur un clavier francais.
+  if (mac && /^[A-Z0-9]$/.test(key) && has('Alt') && !has('Control') && !has('Command')) {
+    return 'Option sert a ecrire des caracteres comme | ou [. Ajoute Cmd.';
   }
   const altAlone = !mac && modifiers.length === 1 && has('Alt') && /^[A-Z0-9]$/.test(key);
   const strong = modifiers.length >= 2 && modifiers.some((modifier) => modifier !== 'Shift');

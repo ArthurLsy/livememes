@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clearShortcut, isShortcut, readShortcut, shortcutLabel, type KeyPress } from '../src/renderer/shortcut.ts';
 
-const KEYS: Record<string, number> = { ctrl: 17, E: 69, C: 67, X: 88, 0: 48, F4: 115, F8: 119, num1: 97, Home: 36, space: 32 };
+const KEYS: Record<string, number> = { ctrl: 17, E: 69, C: 67, X: 88, 0: 48, F4: 115, F8: 119, F12: 123, num1: 97, Home: 36, space: 32 };
 
 /** press('ctrl shift', 'E') */
 function press(modifiers: string, key: string): KeyPress {
@@ -46,12 +46,18 @@ test('refuse ce dont les autres applis ont besoin', () => {
     ['altgr', '0', 'linux'],
     ['ctrl shift', 'space', 'win32'],
     ['alt', 'E', 'darwin'],
+    ['alt shift', 'E', 'darwin'],
+    ['', 'F12', 'win32'],
+    ['ctrl shift', 'F12', 'win32'],
     ['meta', 'C', 'darwin'],
   ] as const) {
     const reading = readShortcut(press(modifiers, key), platform);
     assert.equal(reading.state, 'refused', `${modifiers} ${key} ${platform}`);
   }
   assert.equal(accelerator('ctrl alt', '0', 'linux'), 'Control+Alt+0');
+  assert.equal(accelerator('alt shift', 'E'), 'Alt+Shift+E');
+  assert.equal(accelerator('meta alt', 'E', 'darwin'), 'Command+Alt+E');
+  assert.equal(accelerator('', 'F12', 'linux'), 'F12');
 });
 
 test('refuse le raccourci qui ferme deja les memes affiches', () => {

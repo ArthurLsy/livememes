@@ -42,7 +42,7 @@ export function open(area: Rectangle = screen.getPrimaryDisplay().workArea): Bro
   void window.loadFile(path.join(__dirname, '../renderer/editor.html'));
   // `visibilitychange` n'arrive pas toujours dans la page : on la previent nous-memes.
   window.on('hide', () => push('editor:hidden', null));
-  window.on('blur', () => setTimeout(releaseTop, BLUR_MS));
+  window.on('blur', () => setTimeout(leaveGame, BLUR_MS));
   window.on('closed', () => {
     window = null;
     overGame = false;
@@ -69,9 +69,17 @@ function setOverGame(target: BrowserWindow, on: boolean): void {
   }
 }
 
-/** Retour au jeu par Alt+Tab ou par un clic : l'editeur ne doit plus le couvrir. */
-function releaseTop(): void {
+/**
+ * Retour au jeu par Alt+Tab ou par un clic. Ne plus etre "toujours devant" ne
+ * suffit pas : Windows laisse alors l'editeur devant le jeu. On le cache donc,
+ * comme le raccourci, sauf si le curseur est parti sur un autre ecran : on y
+ * cherche peut-etre un fichier a glisser dans l'editeur.
+ */
+function leaveGame(): void {
   if (!overGame || !window || window.isDestroyed() || window.isFocused() || dialogs > 0) return;
+  const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const sameScreen = screen.getDisplayMatching(window.getBounds()).id === cursor.id;
+  if (sameScreen && window.isVisible() && !window.isMinimized()) window.hide();
   setOverGame(window, false);
 }
 
@@ -111,7 +119,7 @@ export async function withDialog<T>(show: () => Promise<T>): Promise<T> {
   } finally {
     dialogs--;
     // Le clavier revient a l'editeur, sauf si on est parti dans une autre appli.
-    setTimeout(releaseTop, BLUR_MS);
+    setTimeout(leaveGame, BLUR_MS);
   }
 }
 
