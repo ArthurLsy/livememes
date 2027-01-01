@@ -18,6 +18,10 @@ Pour l'installer, une seule fois :
    active le mode developpeur.
 3. Clique sur "Charger l'extension non empaquetee" et choisis ce dossier.
 
+Le navigateur previent que l'extension peut lire tes donnees sur tous les sites :
+c'est ce qui permet de prendre une image n'importe ou. Elle ne lit un media que
+quand tu cliques sur le menu, et l'envoie seulement a l'app sur ton ordinateur.
+
 Prevue pour Chrome, Edge, Brave et Opera, pas pour Firefox. Les videos en streaming
 (YouTube, Twitch) ne se recuperent pas : le site ne donne pas de fichier.
 
