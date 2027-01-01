@@ -5,6 +5,15 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **L'extension navigateur marche sur Twitter (X)** : clic droit sur une photo, une
+  video ou un GIF, puis "Ouvrir dans l'editeur LiveMemes". Les photos arrivent en
+  taille d'origine, les videos avec leur son. Les tweets affiches sur un autre site
+  marchent aussi, les directs non.
+
+Tu as deja l'extension ? Mets l'app a jour, redemarre ton navigateur, et c'est bon.
+
+Deja dans la 0.9.0 :
+
 - **Une extension pour ton navigateur** : clic droit sur une image, un GIF ou une
   video de n'importe quel site, puis "Ouvrir dans l'editeur LiveMemes". Le media
   s'ouvre dans l'editeur, pret a monter et a envoyer. Si un montage est deja
