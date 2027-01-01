@@ -5,6 +5,28 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **Une extension pour ton navigateur** : clic droit sur une image, un GIF ou une
+  video de n'importe quel site, puis "Ouvrir dans l'editeur LiveMemes". Le media
+  s'ouvre dans l'editeur, pret a monter et a envoyer. Si un montage est deja
+  ouvert, l'app demande avant de le remplacer.
+
+Pour l'installer, une seule fois :
+
+1. Dans les reglages de l'app, allume "Extension navigateur", puis clique sur
+   "Ouvrir le dossier" ou "Copier le chemin".
+2. Dans ton navigateur, ouvre `chrome://extensions` ou `edge://extensions` et
+   active le mode developpeur.
+3. Clique sur "Charger l'extension non empaquetee" et choisis ce dossier.
+
+Le navigateur previent que l'extension peut lire tes donnees sur tous les sites :
+c'est ce qui permet de prendre une image n'importe ou. Elle ne lit un media que
+quand tu cliques sur le menu, et l'envoie seulement a l'app sur ton ordinateur.
+
+Prevue pour Chrome, Edge, Brave et Opera, pas pour Firefox. Les videos en streaming
+(YouTube, Twitch) ne se recuperent pas : le site ne donne pas de fichier.
+
+Deja dans la 0.8.0 :
+
 - **L'editeur en plein jeu** : un raccourci clavier ouvre l'editeur par-dessus
   ton jeu. Le meme raccourci, ou un retour au jeu, le cache, et ton montage
   reste en place. Avec deux ecrans, il reste ouvert si la souris est sur l'autre
