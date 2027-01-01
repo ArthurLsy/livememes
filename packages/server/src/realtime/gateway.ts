@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION, isClientMessage } from '@livememes/shared';
 import { findDeviceByToken, isMuted, setMuted, touchDevice } from '../store/devices.ts';
 import * as hub from './hub.ts';
 import * as presence from './presence.ts';
+import { recordShown } from '../observability/drops.ts';
 
 const HEARTBEAT_MS = 30_000;
 
@@ -68,7 +69,10 @@ export function attachGateway(server: Server): WebSocketServer {
         case 'shown': {
           const seen = shownCounts.get(parsed.dropId);
           // Un utilisateur compte pour un, meme avec trois ecrans.
-          if (seen) seen.add(device.id);
+          if (seen && !seen.has(device.id)) {
+            seen.add(device.id);
+            recordShown(parsed.dropId);
+          }
           break;
         }
 

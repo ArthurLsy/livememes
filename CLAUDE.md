@@ -162,6 +162,17 @@ gateway WS (`/ws`) et lance le client Discord.
   framework de migration : les evolutions de schema s'ecrivent a la main dans ce
   fichier (voir la reprise `user_prefs.user_id` INTEGER -> TEXT). **Les snowflakes
   Discord doivent toujours etre stockes en TEXT**, ils depassent `MAX_SAFE_INTEGER`.
+- `observability/` — donnees du tableau de bord : envois (`drops.ts`), mesure de
+  sante par minute (`samples.ts`), journal alimente par `console.error`/`warn`
+  (`journal.ts`, secrets masques par `redact()`), purge (`retention.ts`). Un echec
+  d'ecriture ne doit jamais empecher un meme de partir. Ne pas y stocker le contenu
+  des memes.
+- `http/admin.ts` + `admin/public/` — tableau de bord `/admin` (#54), en JS navigateur
+  sans build ni dependance. Connexion par lien a usage unique de `/livememes admin`
+  (`store/sessions.ts`). Toute route de `/admin/api` passe apres le controle de
+  session, et toute ecriture exige l'en-tete `X-LiveMemes-Admin`. CSP sans script ni
+  style en ligne. Le jeton d'un appareil ne sort jamais : utiliser `deviceRef()`.
+  L'etat du bot est injecte (`runtime`), comme `locateSender`.
 
 **Desktop** (`packages/desktop/src/`)
 

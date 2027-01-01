@@ -59,3 +59,56 @@ db.exec(`
     PRIMARY KEY (guild_id, user_id)
   );
 `);
+
+// Tableau de bord admin (#54) : historique des envois, echantillons de sante du
+// processus, journal des erreurs et sessions. Conservation bornee, voir
+// observability/retention.ts. Ni le contenu ni la legende des memes ne sont gardes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS drops (
+    id         TEXT PRIMARY KEY,
+    at         INTEGER NOT NULL,
+    user_id    TEXT NOT NULL,
+    username   TEXT NOT NULL,
+    guild_name TEXT,
+    source     TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    bytes      INTEGER NOT NULL,
+    audience   INTEGER NOT NULL,
+    reached    INTEGER NOT NULL,
+    offline    INTEGER NOT NULL,
+    muted      INTEGER NOT NULL,
+    screens    INTEGER NOT NULL,
+    prepare_ms INTEGER,
+    seen       INTEGER NOT NULL DEFAULT 0,
+    slowest_ms INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS drops_at ON drops (at);
+
+  CREATE TABLE IF NOT EXISTS samples (
+    at       INTEGER PRIMARY KEY,
+    cpu      REAL NOT NULL,
+    rss      INTEGER NOT NULL,
+    lag      REAL NOT NULL,
+    ping     INTEGER,
+    users    INTEGER NOT NULL,
+    screens  INTEGER NOT NULL,
+    requests INTEGER NOT NULL,
+    errors   INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS journal (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    at      INTEGER NOT NULL,
+    level   TEXT NOT NULL,
+    message TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS journal_at ON journal (at);
+
+  CREATE TABLE IF NOT EXISTS admin_sessions (
+    hash       TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    username   TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+`);

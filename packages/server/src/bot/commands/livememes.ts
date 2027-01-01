@@ -16,6 +16,9 @@ import {
 } from '../../store/devices.ts';
 import * as hub from '../../realtime/hub.ts';
 import * as presence from '../../realtime/presence.ts';
+import { config } from '../../config.ts';
+import { createLoginCode } from '../../store/sessions.ts';
+import { isDashboardAdmin } from '../admin.ts';
 import { audienceOf, humansOf, resolveVoiceChannel } from '../drop.ts';
 
 export const data = new SlashCommandBuilder()
@@ -44,6 +47,9 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub.setName('status').setDescription('Qui, dans ton vocal, peut recevoir des memes'),
+  )
+  .addSubcommand((sub) =>
+    sub.setName('admin').setDescription('Ouvre le tableau de bord (proprietaire du bot)'),
   );
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -60,7 +66,31 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
       return clear(interaction);
     case 'status':
       return status(interaction);
+    case 'admin':
+      return admin(interaction);
   }
+}
+
+async function admin(interaction: ChatInputCommandInteraction): Promise<void> {
+  // La verification interroge Discord : on reserve la reponse d'abord.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!(await isDashboardAdmin(interaction.client, interaction.user.id))) {
+    await interaction.editReply('Le tableau de bord est reserve au proprietaire du bot.');
+    return;
+  }
+
+  const { code, expiresAt } = createLoginCode({
+    id: interaction.user.id,
+    username: interaction.user.displayName || interaction.user.username,
+  });
+  // Code dans le fragment (#) : il n'est jamais envoye au serveur par une simple
+  // visite, donc absent des logs du proxy et pas consomme par un apercu de lien.
+  await interaction.editReply(
+    [
+      `[Ouvrir le tableau de bord](<${config.http.publicUrl}/admin#${code}>)`,
+      `Lien personnel, a usage unique, valable jusqu'a ${time(Math.floor(expiresAt / 1000), 'T')}. Ne le partage pas.`,
+    ].join('\n'),
+  );
 }
 
 async function link(interaction: ChatInputCommandInteraction): Promise<void> {

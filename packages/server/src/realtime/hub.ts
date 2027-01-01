@@ -125,6 +125,38 @@ export function broadcast(
   return result;
 }
 
+/** Nombre d'utilisateurs et d'ecrans connectes, pour le tableau de bord. */
+export function totals(): { users: number; screens: number } {
+  let screens = 0;
+  for (const set of byUser.values()) screens += set.size;
+  return { users: byUser.size, screens };
+}
+
+/** Jetons des appareils connectes en ce moment. */
+export function onlineTokens(): Set<string> {
+  const tokens = new Set<string>();
+  for (const set of byUser.values()) for (const connection of set) tokens.add(connection.token);
+  return tokens;
+}
+
+/** Envoie a tous les overlays connectes. Renvoie le nombre d'ecrans touches. */
+export function sendToAll(message: ServerMessage): number {
+  let delivered = 0;
+  for (const userId of byUser.keys()) delivered += sendToUser(userId, message);
+  return delivered;
+}
+
+/** Ferme les connexions d'un seul appareil (delie depuis le tableau de bord). */
+export function disconnectDevice(token: string, reason: string): void {
+  for (const set of [...byUser.values()]) {
+    for (const connection of [...set]) {
+      if (connection.token !== token) continue;
+      send(connection.socket, { t: 'error', code: 'unlinked', message: reason });
+      connection.socket.close(4001, reason);
+    }
+  }
+}
+
 /** Ferme les connexions d'un utilisateur (utilise par /livememes unlink). */
 export function disconnectUser(userId: string, reason: string): void {
   const set = byUser.get(userId);
