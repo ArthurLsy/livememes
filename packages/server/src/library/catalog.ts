@@ -61,6 +61,9 @@ export interface LibraryEntry {
   file: string;
   contentType: string;
   bytes: number;
+  /** Id Discord de qui l'a ajoutee et date ISO ; null si elle a ete deposee a la main. */
+  addedBy: string | null;
+  addedAt: string | null;
 }
 
 /** Catalogues deja lus, par chemin de catalogue. */
@@ -69,7 +72,7 @@ const cache = new Map<string, { mtimeMs: number; entries: LibraryEntry[] }>();
 /** Valide une entree du catalogue ; renvoie la raison du refus sinon. */
 export function parseEntry(raw: unknown, dir: string, spec: CatalogSpec = VIDEOS): LibraryEntry | string {
   if (typeof raw !== 'object' || raw === null) return 'entree non objet';
-  const { id, title, tags, file } = raw as Record<string, unknown>;
+  const { id, title, tags, file, addedBy, addedAt } = raw as Record<string, unknown>;
 
   if (typeof id !== 'string' || !ID.test(id)) return `id invalide (${String(id)}) : minuscules, chiffres et tirets`;
   if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) return `${id} : titre manquant ou trop long`;
@@ -104,6 +107,8 @@ export function parseEntry(raw: unknown, dir: string, spec: CatalogSpec = VIDEOS
     file: resolved,
     contentType,
     bytes: stat.size,
+    addedBy: typeof addedBy === 'string' ? addedBy : null,
+    addedAt: typeof addedAt === 'string' ? addedAt : null,
   };
 }
 
@@ -210,6 +215,47 @@ export function parseSubmission(
 /** Les ecritures du catalogue passent une par une : deux ajouts simultanes ne s'ecrasent pas. */
 let writing: Promise<unknown> = Promise.resolve();
 
+/** Ecriture atomique : fichier temporaire puis renommage. */
+async function writeManifest(manifest: string, data: Record<string, unknown>): Promise<void> {
+  const temp = `${manifest}.${process.pid}.tmp`;
+  await fs.promises.writeFile(temp, `${JSON.stringify(data, null, 2)}\n`);
+  await fs.promises.rename(temp, manifest);
+  // Deux ecritures dans la meme milliseconde garderaient le meme mtime : on
+  // ne compte pas dessus pour invalider le cache.
+  cache.delete(manifest);
+}
+
+/**
+ * Change le titre et les tags d'une entree (#54). Son id, donc son adresse, ne
+ * bouge pas. Renvoie false si l'id est inconnu.
+ */
+export function update(
+  dir: string,
+  id: string,
+  changes: { title: string; tags: string[] },
+  spec: CatalogSpec = VIDEOS,
+): Promise<boolean> {
+  const task = writing.then(async () => {
+    const manifest = path.join(dir, spec.manifest);
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(await fs.promises.readFile(manifest, 'utf8')) as Record<string, unknown>;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+    const items = data[spec.key];
+    if (!Array.isArray(items)) throw new Error(`${spec.manifest} sans liste "${spec.key}"`);
+    const entry = items.find((raw) => typeof raw === 'object' && raw !== null && raw.id === id);
+    if (!entry) return false;
+    Object.assign(entry, { title: changes.title, tags: changes.tags });
+    await writeManifest(manifest, data);
+    return true;
+  });
+  writing = task.catch(() => {});
+  return task;
+}
+
 /**
  * Ajoute au catalogue un fichier deja ecrit dans le dossier de la banque.
  * Ecriture atomique (fichier temporaire puis renommage) : un lecteur ne voit
@@ -233,9 +279,7 @@ export function append(
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     (data[spec.key] as unknown[]).push({ ...entry, addedAt: new Date().toISOString() });
-    const temp = `${manifest}.${process.pid}.tmp`;
-    await fs.promises.writeFile(temp, `${JSON.stringify(data, null, 2)}\n`);
-    await fs.promises.rename(temp, manifest);
+    await writeManifest(manifest, data);
   });
   writing = task.catch(() => {});
   return task;
@@ -271,12 +315,7 @@ export function remove(
 
     const kept = items.filter((raw) => !isTarget(raw));
     data[spec.key] = kept;
-    const temp = `${manifest}.${process.pid}.tmp`;
-    await fs.promises.writeFile(temp, `${JSON.stringify(data, null, 2)}\n`);
-    await fs.promises.rename(temp, manifest);
-    // Deux ecritures dans la meme milliseconde garderaient le meme mtime : on
-    // ne compte pas dessus pour invalider le cache.
-    cache.delete(manifest);
+    await writeManifest(manifest, data);
 
     const root = path.resolve(dir);
     const stillUsed = new Set(

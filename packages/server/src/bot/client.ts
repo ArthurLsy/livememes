@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { config } from '../config.ts';
+import { logDashboardAdmins } from './admin.ts';
 import { commands } from './commands/index.ts';
 import { trackVoicePresence } from './presence.ts';
 
@@ -14,6 +15,7 @@ export function createBot(): Client {
 
   client.once(Events.ClientReady, (ready) => {
     console.log(`[bot] connecte en tant que ${ready.user.tag}`);
+    void logDashboardAdmins(ready);
   });
 
   trackVoicePresence(client);

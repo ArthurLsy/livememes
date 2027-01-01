@@ -1,6 +1,3 @@
-import { randomBytes } from 'node:crypto';
-import fsp from 'node:fs/promises';
-import path from 'node:path';
 import express from 'express';
 import {
   MEME_POSITIONS,
@@ -21,6 +18,10 @@ import {
 import { findDeviceByToken, redeemPairingCode } from '../store/devices.ts';
 import * as media from '../media/cache.ts';
 import * as library from '../library/catalog.ts';
+import { addUpload, UploadError } from '../library/upload.ts';
+import { record } from '../observability/journal.ts';
+import { countRequest } from '../observability/samples.ts';
+import { mountAdmin, type AdminRuntime } from './admin.ts';
 import { config } from '../config.ts';
 import {
   cooldownRemaining,
@@ -186,12 +187,19 @@ function bearer(header: string | undefined): string {
 export interface AppOptions {
   /** Absent (tests d'appairage), l'envoi direct repond 503. */
   locateSender?: LocateSender;
+  /** Etat du bot pour le tableau de bord. Absent (tests), il s'affiche hors ligne. */
+  runtime?: () => AdminRuntime;
 }
 
 export function createApp(options: AppOptions = {}): express.Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.http.trustProxy);
+  // Avant tout le reste : une requete refusee par le lecteur JSON compte aussi.
+  app.use((req, res, next) => {
+    if (req.path !== '/health' && !req.path.startsWith('/admin')) res.on('finish', () => countRequest(res.statusCode));
+    next();
+  });
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/health', (_req, res) => {
@@ -283,17 +291,22 @@ export function createApp(options: AppOptions = {}): express.Express {
       return;
     }
 
+    const startedAt = performance.now();
     let cached: media.CachedMedia;
     try {
       cached = await media.store(req, contentType);
     } catch (error) {
-      if (!(error instanceof media.MediaError)) console.error('[drops] echec du stockage', error);
+      if (error instanceof media.MediaError) record('refus', '[editeur]', error.message);
+      else console.error('[drops] echec du stockage', error);
       const message = error instanceof media.MediaError ? error.message : 'Envoi interrompu.';
       if (!res.headersSent) res.set('Connection', 'close').status(400).json({ error: message });
       return;
     }
 
-    const report = dispatch(cached, located.sender, display);
+    const report = dispatch(cached, located.sender, display, {
+      source: 'editeur',
+      prepareMs: Math.round(performance.now() - startedAt),
+    });
     startCooldown(device.id);
 
     const payload: DropUploadResponse = {
@@ -308,6 +321,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   });
 
   for (const bank of BANKS) mountBank(app, bank);
+  mountAdmin(app, options.runtime);
 
   /** Sert les medias mis en cache. Les overlays ne tapent que cette route. */
   app.get('/media/:id', (req, res) => {
@@ -387,30 +401,21 @@ function mountBank(app: express.Express, bank: Bank): void {
       return;
     }
 
-    const dir = config.library.dir;
-    let file: string;
-    let bytes: number;
-    let id: string;
+    let added: { id: string; bytes: number };
     try {
-      await fsp.mkdir(dir, { recursive: true });
-      id = library.freeId(dir, submission.title, ext, () => randomBytes(3).toString('hex'), spec);
-      file = path.join(dir, `${id}${ext}`);
-      bytes = await media.streamToFile(req, contentType, file, maxBytes);
+      added = await addUpload(req, spec, { ...submission, contentType, ext, maxBytes, addedBy: device.id });
     } catch (error) {
-      if (!(error instanceof media.MediaError)) console.error(`[banque ${bank.api}] echec du stockage`, error);
-      const message = error instanceof media.MediaError ? error.message : 'Envoi interrompu.';
-      if (!res.headersSent) res.set('Connection', 'close').status(400).json({ error: message });
+      const known = error instanceof UploadError;
+      if (!known) console.error(`[banque ${bank.api}] ajout impossible`, error);
+      if (!res.headersSent) {
+        res
+          .set('Connection', 'close')
+          .status(known ? error.status : 500)
+          .json({ error: known ? error.message : 'Ajout impossible. Reessaie plus tard.' });
+      }
       return;
     }
-
-    try {
-      await library.append(dir, { id, ...submission, file: path.basename(file), addedBy: device.id }, spec);
-    } catch (error) {
-      console.error(`[banque ${bank.api}] catalogue non mis a jour`, error);
-      await fsp.rm(file, { force: true });
-      res.status(500).json({ error: "La banque n'a pas pu etre mise a jour. Reessaie plus tard." });
-      return;
-    }
+    const { id, bytes } = added;
 
     bank.limiter.record(device.id);
     console.log(`[banque ${bank.api}] ${device.username} (${device.id}) a ajoute "${submission.title}" (${id})`);

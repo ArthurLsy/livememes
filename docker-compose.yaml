@@ -37,6 +37,9 @@ services:
       # la limite anti brute-force de l'appairage voie l'IP du client et non celle
       # du proxy.
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Ids Discord autorises sur /admin (virgules). Vide = le proprietaire de
+      # l'application Discord.
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
       # Domaines autorises pour les medias (virgules). Vide = tout domaine public.
       MEDIA_ALLOWED_HOSTS: ${MEDIA_ALLOWED_HOSTS:-}
 
