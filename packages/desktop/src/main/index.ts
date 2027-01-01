@@ -20,6 +20,7 @@ import * as settingsWindow from './settings-window.ts';
 import * as editor from './editor.ts';
 import * as editorWindow from './editor-window.ts';
 import * as editorShortcut from './editor-shortcut.ts';
+import * as extension from './extension.ts';
 import * as updater from './updater.ts';
 import { Connection, type ConnectionStatus } from './connection.ts';
 
@@ -77,6 +78,9 @@ function appState() {
     editorShortcut: settings.editorShortcut,
     /** Faux si une autre appli tient deja la combinaison. */
     editorShortcutActive: editorShortcut.active() !== null,
+    browserExtension: settings.browserExtension,
+    extensionState: extension.state(),
+    extensionFolder: extension.folder(),
     platform: process.platform,
     closeSupported: overlay.CLOSE_SUPPORTED,
     onboarded: settings.onboarded,
@@ -273,6 +277,9 @@ app.whenReady().then(() => {
   clearShortcutActive = globalShortcut.register(CLEAR_SHORTCUT, clearLocal);
   if (!clearShortcutActive) console.warn(`[overlay] raccourci ${CLEAR_SHORTCUT} indisponible`);
 
+  void extension.install();
+  void extension.sync().then(broadcastState);
+
   editorShortcut.sync();
   // Fenetre fermee en plein choix : les raccourcis reprennent.
   settingsWindow.onClosed(() => editorShortcut.pause(false));
@@ -297,7 +304,7 @@ app.whenReady().then(() => {
     broadcastState();
   });
 
-  ipcMain.handle('app:setSettings', (_event, patch: Partial<store.Settings>) => {
+  ipcMain.handle('app:setSettings', async (_event, patch: Partial<store.Settings>) => {
     const previous = store.get();
     // Valeur ecrite telle quelle dans settings.json puis lue par overlay.sync().
     if (patch.displays !== undefined && !isDisplayChoice(patch.displays)) delete patch.displays;
@@ -310,6 +317,7 @@ app.whenReady().then(() => {
       delete patch.presenceDisplay;
     }
     if (patch.editorShortcutOn !== undefined && typeof patch.editorShortcutOn !== 'boolean') delete patch.editorShortcutOn;
+    if (patch.browserExtension !== undefined && typeof patch.browserExtension !== 'boolean') delete patch.browserExtension;
     // Les touches passent par app:chooseShortcut, qui verifie qu'elles sont libres.
     delete patch.editorShortcut;
     store.update(patch);
@@ -328,6 +336,8 @@ app.whenReady().then(() => {
       app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin });
     }
 
+    if (patch.browserExtension !== undefined) await extension.sync();
+
     broadcastState();
     return appState();
   });
@@ -339,6 +349,10 @@ app.whenReady().then(() => {
     broadcastState();
     return result;
   });
+
+  ipcMain.handle('app:openExtensionFolder', () => extension.openFolder());
+
+  ipcMain.handle('app:copyExtensionPath', () => extension.copyPath());
 
   ipcMain.handle('app:preview', () => overlay.preview());
 
@@ -370,7 +384,8 @@ app.on('before-quit', () => {
   quitting = true;
   connection.stop();
   overlay.destroyAll();
-  editor.cleanup();
+  extension.stop();
+  editor.cleanup(true);
 });
 
 // Aucune navigation ni ouverture de fenetre depuis les renderers.

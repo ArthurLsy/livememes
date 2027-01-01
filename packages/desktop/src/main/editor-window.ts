@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { BrowserWindow, screen, type Rectangle } from 'electron';
+import { app, BrowserWindow, screen, type Rectangle } from 'electron';
 
 let window: BrowserWindow | null = null;
 const closedHandlers: (() => void)[] = [];
@@ -50,6 +50,20 @@ export function open(area: Rectangle = screen.getPrimaryDisplay().workArea): Bro
   });
 
   return window;
+}
+
+/** Ouvre l'editeur devant le navigateur qui vient d'envoyer un media (#63). */
+export function openInFront(): void {
+  const target = open(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea);
+  // Windows empeche une appli en arriere-plan de passer devant : un passage
+  // eclair par "toujours devant" l'y met, et elle y reste.
+  if (!overGame) {
+    target.setAlwaysOnTop(true);
+    target.setAlwaysOnTop(false);
+  }
+  target.moveTop();
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  target.focus();
 }
 
 /* -------------------------------------------------------------------------- */

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -19,6 +19,7 @@ import {
 import { MAX_IMAGE_SECONDS, SEND_POSITIONS, SEND_SIZES, type SendOptions } from '../renderer/editor-model.ts';
 import {
   gifArgs,
+  MAX_IMAGE_INPUT_BYTES,
   OUTPUT,
   parseRenderRequest,
   parseSound,
@@ -32,6 +33,7 @@ import {
   type SourceKind,
 } from './edit-plan.ts';
 import * as editorWindow from './editor-window.ts';
+import type { ReceivedMedia } from './extension-server.ts';
 import { probeAudio, RenderError, runFfmpeg } from './ffmpeg.ts';
 import * as store from './store.ts';
 import { libraryThumb, pruneThumbs } from './thumbs.ts';
@@ -77,9 +79,6 @@ const SOUND_DOWNLOADS: Record<string, string> = {
 
 /** Un son plus lourd est une erreur de manip (un film entier ?). */
 const MAX_SOUND_INPUT_BYTES = 500 * 1024 * 1024;
-
-/** Une image est transmise au renderer en memoire : au-dela, on refuse. */
-const MAX_IMAGE_INPUT_BYTES = 60 * 1024 * 1024;
 
 interface Source {
   file: string;
@@ -134,15 +133,30 @@ let lastRender: { key: string; file: string; mime: string; ext: string } | null 
 let lastSaved: string | null = null;
 let busy = false;
 
+/** Media envoye par l'extension navigateur (#63), pas encore ouvert dans l'editeur. */
+let incoming: (ReceivedMedia & { id: string }) | null = null;
+/** Receptions en cours : elles ecrivent dans le dossier de travail. */
+let receiving = 0;
+
 async function ensureWorkDir(): Promise<string> {
-  workDir ??= await fsp.mkdtemp(path.join(os.tmpdir(), 'livememes-editeur-'));
+  // Synchrone : deux demandes simultanees creeraient deux dossiers, dont un oublie.
+  workDir ??= fs.mkdtempSync(path.join(os.tmpdir(), 'livememes-editeur-'));
   return workDir;
 }
 
 /** Fichiers temporaires effaces a la fermeture de l'editeur et en quittant. */
-export function cleanup(): void {
-  if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
-  workDir = null;
+export function cleanup(quitting = false): void {
+  // Editeur ferme pendant une reception : le dossier sert encore, withWorkDir l'effacera.
+  if (workDir && (quitting || receiving === 0)) {
+    try {
+      fs.rmSync(workDir, { recursive: true, force: true });
+      workDir = null;
+    } catch (error) {
+      // Windows refuse tant qu'un fichier du dossier est ouvert : on reessaiera.
+      console.warn('[editeur] dossier temporaire pas encore efface', error);
+    }
+  }
+  incoming = null;
   lastRender = null;
   source = null;
   sourceAudio = null;
@@ -189,6 +203,53 @@ async function openSource(file: string, displayName?: string, fromLibrary = fals
       fromLibrary,
     },
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Extension navigateur (#63)                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function isBusy(): boolean {
+  return busy;
+}
+
+/** Prete le dossier de travail a une reception, meme si l'editeur est ferme. */
+export async function withWorkDir<T>(task: (dir: string) => Promise<T>): Promise<T> {
+  receiving++;
+  try {
+    return await task(await ensureWorkDir());
+  } finally {
+    receiving--;
+    // Echec sans editeur ouvert : personne d'autre ne nettoierait.
+    if (receiving === 0 && !editorWindow.get()) cleanup();
+  }
+}
+
+/**
+ * Montre l'editeur avec un media a prendre. C'est la page qui vient le chercher,
+ * des qu'elle est prete : elle seule sait s'il y a un montage a proteger.
+ */
+export function receive(media: ReceivedMedia): void {
+  if (incoming) void fsp.rm(incoming.file, { force: true }).catch(() => {});
+  incoming = { ...media, id: randomUUID() };
+  editorWindow.openInFront();
+  editorWindow.push('editor:incoming', null);
+}
+
+/** null : un envoi plus recent l'a remplace, la page en est deja prevenue. */
+async function openIncoming(id: unknown): Promise<Result<{ source: OpenedSource }> | null> {
+  if (!incoming || incoming.id !== id) return null;
+  if (busy) return { ok: false, error: 'Un export est en cours. Attends la fin et reessaie.' };
+  const { file, name } = incoming;
+  incoming = null;
+  return openSource(file, name);
+}
+
+async function dropIncoming(id: unknown): Promise<void> {
+  if (!incoming || incoming.id !== id) return;
+  const { file } = incoming;
+  incoming = null;
+  await fsp.rm(file, { force: true });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -693,6 +754,12 @@ export function init(): void {
     return openSource(file);
   });
 
+  handle('editor:incoming', () => incoming && { id: incoming.id, name: incoming.name });
+
+  handle('editor:openIncoming', (id: unknown) => openIncoming(id));
+
+  handle('editor:dropIncoming', (id: unknown) => dropIncoming(id));
+
   handle('editor:library', () => fetchLibrary());
 
   handle('editor:openLibrary', (id: unknown) => openLibraryVideo(id));
@@ -740,5 +807,5 @@ export function init(): void {
     if (lastSaved && fs.existsSync(lastSaved)) shell.showItemInFolder(lastSaved);
   });
 
-  editorWindow.onClosed(cleanup);
+  editorWindow.onClosed(() => cleanup());
 }

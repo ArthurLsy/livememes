@@ -567,6 +567,52 @@ button:disabled { opacity: 0.5; cursor: default; }
 .shortcut__note { font-size: 12px; }
 
 /* -------------------------------------------------------------------------- */
+/* Extension navigateur (#63)                                                 */
+/* -------------------------------------------------------------------------- */
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  counter-reset: guide;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.guide li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  counter-increment: guide;
+}
+
+.guide li::before {
+  content: counter(guide);
+  flex: none;
+  width: 14px;
+  color: var(--lime);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.guide strong { color: var(--text); }
+
+.guide code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  user-select: text;
+}
+
+.guide__actions { display: flex; gap: 10px; }
+.guide__error { color: var(--red-text); font-size: 13px; font-weight: 600; }
+.guide__note { font-size: 12px; }
+
+/* -------------------------------------------------------------------------- */
 /* Ecrans                                                                     */
 /* -------------------------------------------------------------------------- */
 

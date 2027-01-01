@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('livememes', {
   setSettings: (patch: Record<string, unknown>) => ipcRenderer.invoke('app:setSettings', patch),
   pauseShortcuts: (on: boolean) => ipcRenderer.invoke('app:pauseShortcuts', on),
   chooseShortcut: (accelerator: string) => ipcRenderer.invoke('app:chooseShortcut', accelerator),
+  openExtensionFolder: () => ipcRenderer.invoke('app:openExtensionFolder'),
+  copyExtensionPath: () => ipcRenderer.invoke('app:copyExtensionPath'),
   preview: () => ipcRenderer.invoke('app:preview'),
   openEditor: () => ipcRenderer.invoke('app:openEditor'),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
@@ -48,6 +50,13 @@ contextBridge.exposeInMainWorld('editor', {
   getState: () => ipcRenderer.invoke('editor:state'),
   open: () => ipcRenderer.invoke('editor:open'),
   openFile: (file: File) => ipcRenderer.invoke('editor:openPath', webUtils.getPathForFile(file)),
+  // Media envoye par l'extension navigateur (#63).
+  incoming: () => ipcRenderer.invoke('editor:incoming'),
+  openIncoming: (id: string) => ipcRenderer.invoke('editor:openIncoming', id),
+  dropIncoming: (id: string) => ipcRenderer.invoke('editor:dropIncoming', id),
+  onIncoming: (handler: () => void) => {
+    ipcRenderer.on('editor:incoming', () => handler());
+  },
   chooseDir: () => ipcRenderer.invoke('editor:chooseDir'),
   library: () => ipcRenderer.invoke('editor:library'),
   openLibrary: (id: string) => ipcRenderer.invoke('editor:openLibrary', id),

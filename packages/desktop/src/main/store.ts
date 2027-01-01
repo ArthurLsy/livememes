@@ -48,6 +48,8 @@ export interface Settings {
   editorShortcutOn: boolean;
   /** Touches choisies, au format Electron ("Control+Shift+E") ; null tant que rien n'est choisi. */
   editorShortcut: string | null;
+  /** Ecoute l'extension navigateur sur cette machine (#63), eteinte par defaut. */
+  browserExtension: boolean;
   /** Appareil deja lie au moins une fois : le tutoriel saute alors la bienvenue. */
   onboarded: boolean;
   /** Dossier ou l'editeur enregistre les memes, choisi au premier enregistrement. */
@@ -69,6 +71,7 @@ const DEFAULTS: Settings = {
   presenceDisplay: null,
   editorShortcutOn: false,
   editorShortcut: null,
+  browserExtension: false,
   onboarded: false,
   exportDir: null,
 };

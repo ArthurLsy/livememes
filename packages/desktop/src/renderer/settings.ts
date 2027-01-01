@@ -28,6 +28,9 @@ interface AppState {
   editorShortcutOn: boolean;
   editorShortcut: string | null;
   editorShortcutActive: boolean;
+  browserExtension: boolean;
+  extensionState: 'off' | 'on' | 'taken' | 'failed';
+  extensionFolder: string;
   platform: string;
   /** Faux sous Linux : la fenetre traversante n'y remonte pas la souris. */
   closeSupported: boolean;
@@ -54,6 +57,8 @@ declare global {
       setSettings(patch: Record<string, unknown>): Promise<AppState>;
       pauseShortcuts(on: boolean): Promise<void>;
       chooseShortcut(accelerator: string): Promise<{ ok: true } | { ok: false; error: string }>;
+      openExtensionFolder(): Promise<{ ok: true } | { ok: false; error: string }>;
+      copyExtensionPath(): Promise<void>;
       preview(): Promise<void>;
       openEditor(): Promise<void>;
       checkUpdate(): Promise<void>;
@@ -307,6 +312,7 @@ function apply(state: AppState): void {
   applyDisplays(state);
   applyPresence(state);
   applyShortcut(state);
+  applyExtension(state);
   if (!draggingVolume) renderVolume(volumeLevel(state.volume));
 }
 
@@ -580,6 +586,50 @@ async function commitShortcut(accelerator: string): Promise<void> {
   shortcutRefusal = result.ok ? null : result.error;
   if (lastState) applyShortcut(lastState);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Extension navigateur (#63)                                                 */
+/* -------------------------------------------------------------------------- */
+
+const EXTENSION_ERRORS: Partial<Record<AppState['extensionState'], string>> = {
+  taken: "L'extension ne peut pas joindre l'app : une autre appli occupe deja le port 28787. Ferme-la, puis eteins et rallume ce reglage.",
+  failed: "L'extension ne peut pas joindre l'app. Eteins et rallume ce reglage, ou redemarre LiveMemes.",
+};
+
+let folderError: string | null = null;
+
+function applyExtension(state: AppState): void {
+  $<HTMLButtonElement>('browserExtension').setAttribute('aria-checked', String(state.browserExtension));
+  $<HTMLElement>('extensionOptions').hidden = !state.browserExtension;
+  $<HTMLButtonElement>('extensionFolder').title = state.extensionFolder;
+
+  const error = EXTENSION_ERRORS[state.extensionState] ?? folderError;
+  const line = $<HTMLElement>('extensionError');
+  line.hidden = error === null;
+  line.textContent = error ?? '';
+}
+
+$<HTMLButtonElement>('browserExtension').addEventListener('click', async () => {
+  const on = !lastState?.browserExtension;
+  folderError = null;
+  await window.livememes.setSettings({ browserExtension: on });
+  if (on) $<HTMLElement>('extensionOptions').scrollIntoView({ block: 'nearest' });
+});
+
+$<HTMLButtonElement>('extensionFolder').addEventListener('click', async () => {
+  const result = await window.livememes.openExtensionFolder();
+  folderError = result.ok ? null : result.error;
+  if (lastState) applyExtension(lastState);
+});
+
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+$<HTMLButtonElement>('extensionCopy').addEventListener('click', async (event) => {
+  const button = event.currentTarget as HTMLButtonElement;
+  await window.livememes.copyExtensionPath();
+  button.textContent = 'Chemin copie';
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (button.textContent = 'Copier le chemin'), 2000);
+});
 
 /* -------------------------------------------------------------------------- */
 
