@@ -121,7 +121,8 @@ converti en traces.
   (polices, tailles, positions). Couleurs du texte en pastilles rondes, cerclees
   de citron quand choisies.
 - **Timeline** : piste video avec miniatures et cadre citron de la partie
-  gardee, poignees citron, voile `--scrim` sur le reste. Piste son violette
+  gardee, poignees citron, voile `--scrim` sur le reste. Le corps du cadre se
+  glisse (curseur main) ; cadre trop etroit, les poignees passent dehors. Piste son violette
   (hachuree quand coupee), piste texte `--accent-soft` avec texte nuit. Tete de
   lecture rouge.
 - **Pied** : statut (citron = reussi, `--red-text` = erreur), barre

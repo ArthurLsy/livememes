@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   fitTextRange,
+  followTrim,
   formatTime,
   initialTrim,
   moveSoundStart,
@@ -9,6 +10,8 @@ import {
   moveTrimEnd,
   moveTrimStart,
   outlineFor,
+  placeTrimEnd,
+  placeTrimStart,
   sendSummary,
   shiftTextRange,
   shiftTrim,
@@ -57,6 +60,29 @@ describe('coupe de la timeline', () => {
     assert.deepEqual(shiftTrim({ start: 0, end: 10 }, 85, 90), { start: 80, end: 90 });
     assert.deepEqual(shiftTrim({ start: 5, end: 10 }, -2, 90), { start: 0, end: 5 });
   });
+
+  it('pose un bord sur la tete de lecture (#53)', () => {
+    const trim = { start: 40, end: 60 };
+    assert.deepEqual(placeTrimStart(trim, 45, 600), { start: 45, end: 60 });
+    assert.deepEqual(placeTrimStart(trim, 35, 600), { start: 35, end: 60 });
+    assert.deepEqual(placeTrimEnd(trim, 52, 600), { start: 40, end: 52 });
+    assert.deepEqual(placeTrimEnd(trim, 70, 600), { start: 40, end: 70 });
+  });
+
+  it('amene toute la coupe quand la tete de lecture est loin (#53)', () => {
+    const trim = { start: 40, end: 60 };
+    assert.deepEqual(placeTrimStart(trim, 300, 600), { start: 300, end: 320 });
+    assert.deepEqual(placeTrimStart(trim, 5, 600), { start: 5, end: 25 });
+    assert.deepEqual(placeTrimEnd(trim, 300, 600), { start: 280, end: 300 });
+    assert.deepEqual(placeTrimEnd(trim, 10, 600), { start: 0, end: 10 });
+  });
+
+  it('garde une coupe exportable aux bouts de la source (#53)', () => {
+    const trim = { start: 40, end: 60 };
+    assert.deepEqual(placeTrimStart(trim, 600, 600), { start: 599.5, end: 600 });
+    assert.deepEqual(placeTrimEnd(trim, 0, 600), { start: 0, end: 0.5 });
+    assert.deepEqual(placeTrimStart({ start: 0, end: 0.3 }, 0.2, 0.3), { start: 0, end: 0.3 });
+  });
 });
 
 describe('piste texte', () => {
@@ -65,6 +91,17 @@ describe('piste texte', () => {
   it('reste dans la coupe', () => {
     assert.deepEqual(fitTextRange({ start: 0, end: 5 }, trim), { start: 2, end: 5 });
     assert.deepEqual(fitTextRange({ start: 12, end: 20 }, trim), trim);
+  });
+
+  it('suit la coupe glissee ou partie ailleurs (#53)', () => {
+    assert.deepEqual(followTrim({ start: 3, end: 6 }, trim, { start: 102, end: 110 }), { start: 103, end: 106 });
+    assert.deepEqual(followTrim({ start: 3, end: 6 }, trim, { start: 4, end: 12 }), { start: 5, end: 8 });
+    assert.deepEqual(followTrim({ start: 3, end: 6 }, trim, { start: 50, end: 54 }), { start: 51, end: 54 });
+  });
+
+  it('ne bouge pas quand seul un bord de la coupe change (#53)', () => {
+    assert.deepEqual(followTrim({ start: 3, end: 6 }, trim, { start: 2, end: 20 }), { start: 3, end: 6 });
+    assert.deepEqual(followTrim({ start: 3, end: 6 }, trim, { start: 4, end: 10 }), { start: 4, end: 6 });
   });
 
   it('deplace un bord sans croiser l autre', () => {

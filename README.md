@@ -218,6 +218,9 @@ ouvre une fenetre de montage rapide, facon story :
 - **Timeline a trois pistes** pour une video : la piste video se coupe par ses
   bords (30 s maximum par clip), la piste son garde ou coupe le son d'origine, la
   piste texte regle quand le texte apparait et disparait.
+- **Longue video** : la tete de lecture va partout, meme hors du clip. Espace y
+  place le clip et lance la lecture, `I` et `O` posent son debut et sa fin sur la
+  tete de lecture, et le cadre du clip se glisse en entier.
 - **Un texte** a placer a la souris sur l'image, avec la police, la taille (curseur
   ou molette), la couleur et le contour au choix.
 - **Enregistrer** exporte le resultat dans un dossier choisi au premier
