@@ -1,4 +1,4 @@
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH } from '@livememes/shared';
 import { config } from '../config.ts';
 import { db } from './db.ts';
@@ -146,6 +146,22 @@ export function refreshDeviceUser(userId: string, user: DeviceUser): void {
     user.avatarUrl,
     userId,
   );
+}
+
+/** Tous les appareils, le plus recemment vu d'abord (tableau de bord). */
+export function listAllDevices(): Device[] {
+  const rows = db.prepare('SELECT * FROM devices ORDER BY last_seen DESC').all() as unknown as DeviceRow[];
+  return rows.map(toDevice);
+}
+
+/** Identifiant public d'un appareil : son token ne doit jamais sortir du serveur. */
+export function deviceRef(token: string): string {
+  return createHash('sha256').update(token).digest('hex').slice(0, 24);
+}
+
+/** Delie un seul appareil. */
+export function unlinkDevice(token: string): boolean {
+  return Number(db.prepare('DELETE FROM devices WHERE token = ?').run(token).changes) > 0;
 }
 
 /** Supprime tous les devices d'un utilisateur. Renvoie le nombre supprime. */

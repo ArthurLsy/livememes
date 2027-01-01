@@ -218,6 +218,9 @@ ouvre une fenetre de montage rapide, facon story :
 - **Timeline a trois pistes** pour une video : la piste video se coupe par ses
   bords (30 s maximum par clip), la piste son garde ou coupe le son d'origine, la
   piste texte regle quand le texte apparait et disparait.
+- **Longue video** : la tete de lecture va partout, meme hors du clip. Espace y
+  place le clip et lance la lecture, `I` et `O` posent son debut et sa fin sur la
+  tete de lecture, et le cadre du clip se glisse en entier.
 - **Un texte** a placer a la souris sur l'image, avec la police, la taille (curseur
   ou molette), la couleur et le contour au choix.
 - **Enregistrer** exporte le resultat dans un dossier choisi au premier
@@ -291,6 +294,30 @@ eligible. `/livememes status` indique combien de membres du vocal sont exclus.
 | `mute` | Coupe / reactive la reception des memes |
 | `clear` | Efface les memes affiches (tout le vocal si tu es moderateur) |
 | `status` | Qui, dans ton vocal, peut recevoir des memes |
+| `admin` | Ouvre le tableau de bord (proprietaire du bot seulement) |
+
+### Tableau de bord
+
+`/livememes admin` donne un lien personnel vers `PUBLIC_URL/admin`, a usage unique
+et valable 5 minutes. La session dure ensuite 30 jours sur ce navigateur.
+
+| Section | Ce qu'on y trouve |
+| --- | --- |
+| En direct | Etat du bot, vocaux en cours, derniers memes, bouton pour effacer tous les ecrans |
+| Stats | Memes par jour et par heure, meilleurs envoyeurs, part de membres touches |
+| Perfs | Delais d'envoi, disque, processeur, memoire, latence Discord, erreurs |
+| Banque | Ecouter, chercher, ajouter, renommer et supprimer videos et sons, reperer les doublons |
+| Appareils | Tous les appareils lies, et de quoi en delier un |
+| Journal | Erreurs du serveur et memes refuses |
+
+Par defaut, seul le proprietaire de l'application Discord y a acces. Pour ouvrir a
+d'autres personnes, liste leurs ids Discord dans `ADMIN_USER_IDS` (virgules) : la
+liste remplace alors le proprietaire, pense a t'y mettre.
+
+Ce qui est garde : pour chaque envoi, l'auteur, l'heure, le type de media et le
+nombre de destinataires (400 jours), jamais le meme ni son texte ; une mesure de
+sante par minute (30 jours) ; le journal (30 jours, 1000 lignes au plus), ou les
+secrets sont masques.
 
 ## Construire l'app desktop
 

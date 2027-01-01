@@ -1,12 +1,14 @@
 name: ci
 
-# Verifie chaque push sur main et preprod, puis declenche le deploiement Coolify
+# Verifie chaque pull request, sans rien deployer, pour que la CI soit verte avant
+# le merge. Verifie aussi chaque push sur main et preprod, puis declenche le deploiement Coolify
 # de la branche si tout est vert : main -> prod, preprod -> preprod. Le
 # deploiement automatique de Coolify doit etre coupe : c'est ce workflow qui
 # l'appelle, pour qu'un commit casse n'arrive jamais en prod.
 on:
   push:
     branches: [main, preprod]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
