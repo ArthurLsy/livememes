@@ -194,6 +194,16 @@ gateway WS (`/ws`) et lance le client Discord.
   charte dans `packages/desktop/DESIGN.md`. Polices embarquees dans
   `renderer/fonts/` (CSP sans police distante).
 
+**Extension navigateur** (`packages/extension/src/`, #63) : Manifest V3, JS sans build ni
+dependance, livree dans l'app puis chargee a la main par l'utilisateur.
+
+- `background.js` recupere le media (avec les cookies du site, sinon depuis la page) et
+  l'envoie a l'app sur `127.0.0.1:28787`. `page.js` retrouve le media sous le clic quand
+  un calque le couvre. `media.js` et `app.js` n'utilisent pas l'API `chrome` : testables.
+- `key` du manifest fige l'identifiant, que l'app exige dans l'en-tete `Origin` : c'est ce
+  qui empeche une page web de piloter l'app. Ne jamais changer l'un sans l'autre.
+- Toute modification de l'extension monte `version` dans son manifest et son `package.json`.
+
 **Protocole** (`packages/shared/src/index.ts`) — source unique de verite pour les
 messages WS et le payload d'appairage. Toute evolution incompatible doit bouger
 `PROTOCOL_VERSION` ; serveur et overlay sont deployes separement, un overlay

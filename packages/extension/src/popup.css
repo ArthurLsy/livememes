@@ -1,0 +1,67 @@
+/* Couleurs et rayons de packages/desktop/src/renderer/tokens.css. */
+body {
+  width: 320px;
+  margin: 0;
+  padding: 18px;
+  box-sizing: border-box;
+  background: #0d1226;
+  color: #c5cbf0;
+  font: 500 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+[hidden] {
+  display: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0;
+  color: #eef1ff;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+p,
+ol {
+  margin: 14px 0 0;
+}
+
+ol {
+  padding-left: 20px;
+}
+
+b {
+  color: #eef1ff;
+}
+
+#status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #161c3a;
+  color: #eef1ff;
+  font-weight: 700;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #9aa3d4;
+}
+
+[data-state='on'] .dot {
+  background: #c8ff3a;
+}
+
+[data-state='off'] .dot {
+  background: #ff4d4d;
+}

@@ -1,0 +1,212 @@
+/*
+ * Clic droit -> media recupere ici, dans le navigateur -> envoye a l'app.
+ * La lecture se fait avec les droits de l'utilisateur : une image visible
+ * seulement en etant connecte a un site reste accessible.
+ */
+
+import { appState, openInEditor } from './app.js';
+import { MAX_VIDEO_BYTES, MediaError, download, nameFromUrl, prepare } from './media.js';
+
+const MENU_ID = 'livememes-open';
+const NO_MEDIA = "Pas d'image ni de video a cet endroit.";
+const STREAMING =
+  'Cette video est diffusee en streaming, le site ne permet pas de la recuperer. Telecharge-la, puis ouvre-la dans LiveMemes.';
+
+/** Morceaux lus dans la page : un message entre page et extension est limite a 64 Mo. */
+const SLICE_BYTES = 8 * 1024 * 1024;
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await chrome.contextMenus.removeAll();
+  chrome.contextMenus.create({
+    id: MENU_ID,
+    title: "Ouvrir dans l'editeur LiveMemes",
+    // page et link aussi : beaucoup de sites couvrent leurs images d'un calque ou
+    // d'un lien, et le navigateur ne voit alors plus l'image.
+    contexts: ['image', 'video', 'link', 'page'],
+    documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+  });
+
+  // Les onglets deja ouverts n'ont pas page.js : sans ca, il faudrait les recharger.
+  for (const tab of await chrome.tabs.query({})) {
+    chrome.scripting
+      .executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['page.js'] })
+      .catch(() => {});
+  }
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== MENU_ID || !tab) return;
+  // Un gros fichier depasse les 30 s au bout desquelles le navigateur endort
+  // l'extension : chaque appel a l'API chrome repousse ce delai.
+  const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
+  try {
+    await send(info, tab.id);
+    await notify(tab.id, "Ouvert dans l'editeur LiveMemes.", 'ok');
+  } catch (error) {
+    const known = error instanceof MediaError;
+    if (!known) console.error('[livememes]', error);
+    await notify(tab.id, known ? error.message : "L'envoi a echoue. Reessaie.", 'error');
+  } finally {
+    clearInterval(awake);
+  }
+});
+
+async function send(info, tabId) {
+  const frameId = info.frameId ?? 0;
+  const media = info.mediaType
+    ? { url: info.srcUrl ?? '', kind: info.mediaType }
+    : await chrome.tabs.sendMessage(tabId, { type: 'livememes:media' }, { frameId }).catch(() => null);
+  if (!media) throw new MediaError(NO_MEDIA);
+  if (!media.url) throw new MediaError(media.kind === 'video' ? STREAMING : NO_MEDIA);
+
+  // Avant de telecharger : inutile de faire attendre pour dire que l'app est fermee.
+  await appState();
+  await notify(tabId, 'Envoi vers LiveMemes...', 'busy');
+
+  const file = await readMedia(media, tabId, frameId);
+  await openInEditor(file, nameFromUrl(media.url));
+}
+
+/** Lit le media depuis l'extension, sinon depuis la page qui l'affiche. */
+async function readMedia({ url, kind }, tabId, frameId) {
+  const { protocol } = new URL(url);
+  let failure = new MediaError("L'adresse de ce media n'est pas lisible.");
+
+  if (protocol !== 'blob:') {
+    try {
+      return await prepare(await download(url));
+    } catch (error) {
+      if (!(error instanceof MediaError) || error.final) throw error;
+      failure = error;
+    }
+  }
+  if (protocol !== 'data:') {
+    try {
+      // Certains sites ne donnent leurs fichiers qu'a leurs propres pages, et une
+      // adresse blob: n'existe que dans la page qui l'a creee.
+      return await prepare(await readFromPage(url, tabId, frameId));
+    } catch (error) {
+      if (error instanceof MediaError && error.final) throw error;
+    }
+  }
+  throw protocol === 'blob:' && kind === 'video' ? new MediaError(STREAMING) : failure;
+}
+
+async function readFromPage(url, tabId, frameId) {
+  const run = async (func, args) => {
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] },
+      func,
+      args,
+    });
+    return result;
+  };
+
+  const size = await run(
+    async (address) => {
+      try {
+        const response = await fetch(address);
+        if (!response.ok) return 0;
+        globalThis.liveMemesBlob = await response.blob();
+        return globalThis.liveMemesBlob.size;
+      } catch {
+        return 0;
+      }
+    },
+    [url],
+  );
+  if (!size) throw new MediaError('Le site refuse de donner ce fichier.');
+
+  try {
+    if (size > MAX_VIDEO_BYTES) {
+      throw new MediaError("Ce fichier est trop lourd pour l'editeur.", true);
+    }
+    const parts = [];
+    for (let start = 0; start < size; start += SLICE_BYTES) {
+      const dataUrl = await run(
+        (from, to) =>
+          new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(
+              globalThis.liveMemesBlob.slice(from, to, 'application/octet-stream'),
+            );
+          }),
+        [start, Math.min(start + SLICE_BYTES, size)],
+      );
+      parts.push(await (await fetch(dataUrl)).blob());
+    }
+    return new Blob(parts);
+  } finally {
+    await run(() => {
+      delete globalThis.liveMemesBlob;
+    }, []).catch(() => {});
+  }
+}
+
+/** Message dans la page. Sur une page protegee, il reste la pastille de l'icone. */
+async function notify(tabId, text, state) {
+  const failed = state === 'error';
+  await chrome.action.setBadgeBackgroundColor({ color: '#ff4d4d', tabId }).catch(() => {});
+  await chrome.action.setBadgeText({ text: failed ? '!' : '', tabId }).catch(() => {});
+  await chrome.action.setTitle({ title: failed ? text : 'LiveMemes', tabId }).catch(() => {});
+  await chrome.scripting
+    .executeScript({ target: { tabId }, func: showToast, args: [text, state] })
+    .catch(() => {});
+}
+
+/**
+ * Execute dans la page, donc sans rien du module. Les styles passent par des
+ * proprietes et pas par une balise style : la CSP de certains sites la bloque.
+ */
+function showToast(text, state) {
+  const ID = 'livememes-toast';
+  document.getElementById(ID)?.remove();
+
+  const host = document.createElement('div');
+  host.id = ID;
+  host.style.cssText = 'all: initial';
+  // Au premier plan meme au-dessus d'une boite de dialogue ou d'une video plein ecran.
+  host.popover = 'manual';
+  Object.assign(host.style, {
+    position: 'fixed',
+    inset: 'auto 20px 20px auto',
+    margin: '0',
+    padding: '0',
+    border: '0',
+    background: 'transparent',
+    zIndex: '2147483647',
+  });
+
+  const box = document.createElement('div');
+  box.setAttribute('role', state === 'error' ? 'alert' : 'status');
+  Object.assign(box.style, {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    maxWidth: '340px',
+    boxSizing: 'border-box',
+    padding: '14px 18px',
+    borderRadius: '18px',
+    background: '#161c3a',
+    color: '#eef1ff',
+    font: "600 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif",
+    boxShadow: '0 4px 0 #080b1b, 0 12px 32px rgba(0, 0, 0, 0.35)',
+  });
+  const dot = document.createElement('span');
+  Object.assign(dot.style, {
+    flex: 'none',
+    width: '10px',
+    height: '10px',
+    borderRadius: '999px',
+    background: { ok: '#c8ff3a', error: '#ff4d4d', busy: '#6c5cff' }[state],
+  });
+  box.append(dot, text);
+  host.attachShadow({ mode: 'closed' }).append(box);
+  document.documentElement.append(host);
+  host.showPopover();
+
+  // L'envoi en cours reste affiche : le message suivant le remplace.
+  if (state !== 'busy') setTimeout(() => host.remove(), state === 'error' ? 8000 : 3000);
+}

@@ -39,6 +39,7 @@ de MemeDrop.
 | `packages/shared` | Le protocole WebSocket, partage par les deux cotes |
 | `packages/server` | Bot Discord + API HTTP + relais WebSocket + cache media |
 | `packages/desktop` | L'overlay Electron (barre de menus, transparent, always-on-top) |
+| `packages/extension` | L'extension navigateur : clic droit sur un media pour l'ouvrir dans l'editeur |
 
 ## Installation
 
@@ -242,6 +243,24 @@ L'export passe par un ffmpeg embarque dans l'app. Une video sort en mp4 (H.264),
 avec un debit calcule pour rester sous `MEDIA_MAX_BYTES` (25 Mo). Un GIF reste un
 GIF, une photo sort en png ou en jpg.
 
+### Extension navigateur : ouvrir un media du web dans l'editeur
+
+Dans Chrome, Edge, Brave ou Opera, clic droit sur une image, un GIF ou une video de
+n'importe quel site, puis **Ouvrir dans l'editeur LiveMemes**. Le fichier va du
+navigateur a l'app, sur la machine seulement : le serveur n'intervient pas.
+
+A installer une fois :
+
+1. Dans les reglages de l'app, allume **Extension navigateur** (eteint par defaut) et
+   ouvre le dossier de l'extension avec le bouton.
+2. Dans le navigateur, ouvre `chrome://extensions` (ou `edge://extensions`) et active le
+   **mode developpeur**.
+3. **Charger l'extension non empaquetee**, et choisis ce dossier.
+
+L'extension se met a jour avec l'app, au redemarrage du navigateur. Les videos en
+streaming (YouTube, Twitch...) ne se recuperent pas : le site ne donne pas de fichier.
+Firefox n'est pas pris en charge, il refuse une extension non signee.
+
 ### Banque de memes
 
 L'editeur propose une banque de videos brutes, **sans texte incruste** : on en
@@ -387,7 +406,8 @@ npm test
 Couvre l'appairage, le relais WebSocket (livraison multi-ecrans, sourdine, cibles
 hors ligne), l'envoi direct depuis l'editeur et le service de medias, sans avoir
 besoin d'un vrai bot Discord. Cote desktop : la logique de l'overlay, la timeline
-de l'editeur, son raccourci clavier et les commandes ffmpeg qu'il genere.
+de l'editeur, son raccourci clavier et les commandes ffmpeg qu'il genere. Cote
+extension : reconnaissance des formats, telechargement borne et liaison avec l'app.
 
 ## Limites connues
 
