@@ -5,6 +5,18 @@ depuis l'app, il s'affiche en plein ecran chez tous les membres de ton salon voc
 
 ## Nouveau dans cette version
 
+- **Une nouvelle fenetre de reglages** : un menu a gauche et quatre pages, Memes,
+  Salon vocal, Editeur et Application. Ouvrir l'editeur et la sourdine restent
+  toujours sous la main. Tes reglages sont gardes.
+- **Tes ecrans dessines a leur vraie place** : clique dessus pour choisir ou les
+  memes s'affichent.
+- **Un point rouge** dans le menu signale un reglage qui a besoin de toi, par
+  exemple un raccourci deja pris.
+- **Delier demande une confirmation**, pour eviter les accidents.
+- **Le tutoriel** reprend le meme style, avec ses etapes a gauche.
+
+Deja dans la 0.9.1 :
+
 - **L'extension navigateur marche sur Twitter (X)** : clic droit sur une photo, une
   video ou un GIF, puis "Ouvrir dans l'editeur LiveMemes". Les photos arrivent en
   taille d'origine, les videos avec leur son. Les tweets affiches sur un autre site
@@ -21,8 +33,8 @@ Deja dans la 0.9.0 :
 
 Pour l'installer, une seule fois :
 
-1. Dans les reglages de l'app, allume "Extension navigateur", puis clique sur
-   "Ouvrir le dossier" ou "Copier le chemin".
+1. Dans les reglages de l'app, page Editeur, allume "Extension navigateur", puis
+   clique sur "Ouvrir le dossier" ou "Copier le chemin".
 2. Dans ton navigateur, ouvre `chrome://extensions` ou `edge://extensions` et
    active le mode developpeur.
 3. Clique sur "Charger l'extension non empaquetee" et choisis ce dossier.
@@ -40,8 +52,8 @@ Deja dans la 0.8.0 :
   ton jeu. Le meme raccourci, ou un retour au jeu, le cache, et ton montage
   reste en place. Avec deux ecrans, il reste ouvert si la souris est sur l'autre
   ecran quand tu le quittes : tu peux y prendre un fichier et le glisser dedans.
-- **Eteint par defaut, avec tes touches** : dans les reglages de l'app, allume
-  "Editeur en plein jeu" puis appuie sur les touches de ton choix, par exemple
+- **Eteint par defaut, avec tes touches** : dans les reglages, page Editeur, allume
+  "Ouvrir en plein jeu" puis appuie sur les touches de ton choix, par exemple
   `Ctrl + Maj + E` ou `F8`. L'app refuse les raccourcis trop courants (`Ctrl + C`,
   `Alt + F4`, `AltGr`) et ceux qu'une autre app utilise deja.
 
