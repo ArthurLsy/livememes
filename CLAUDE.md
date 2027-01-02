@@ -200,9 +200,15 @@ dependance, livree dans l'app puis chargee a la main par l'utilisateur.
 - `background.js` recupere le media (avec les cookies du site, sinon depuis la page) et
   l'envoie a l'app sur `127.0.0.1:28787`. `page.js` retrouve le media sous le clic quand
   un calque le couvre. `media.js` et `app.js` n'utilisent pas l'API `chrome` : testables.
+- `twitter.js` : Twitter ne met qu'un `blob:` sur ses videos. Le mp4 complet se lit dans
+  les donnees React du lecteur (`findVideoFiles`, injectee dans le monde de la page, donc
+  sans reference exterieure). Rien de public : si Twitter change son site, c'est la que ca
+  casse. Garder le filtre sur l'identifiant de la video, sinon on prend celle d'un autre tweet.
 - `key` du manifest fige l'identifiant, que l'app exige dans l'en-tete `Origin` : c'est ce
   qui empeche une page web de piloter l'app. Ne jamais changer l'un sans l'autre.
-- Toute modification de l'extension monte `version` dans son manifest et son `package.json`.
+- Toute modification de l'extension monte `version` dans son manifest et son `package.json`,
+  et renomme `worker-X.Y.Z.js` (point d'entree) pareil : sinon le navigateur garde l'ancien
+  code apres la mise a jour.
 
 **Protocole** (`packages/shared/src/index.ts`) — source unique de verite pour les
 messages WS et le payload d'appairage. Toute evolution incompatible doit bouger

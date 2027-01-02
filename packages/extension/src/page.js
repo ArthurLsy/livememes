@@ -1,17 +1,23 @@
 /*
- * Present dans chaque page : retient ou a eu lieu le dernier clic droit, et
- * retrouve le media qui s'y trouve quand le navigateur ne le designe pas
- * lui-meme (image couverte par un calque, image de fond, lecteur video habille).
+ * Present dans chaque page : retient le media du dernier clic droit, pour quand le
+ * navigateur ne le designe pas lui-meme (image couverte par un calque, image de
+ * fond, lecteur video habille).
  * Ne lit rien d'autre et n'envoie rien tant que le menu n'est pas utilise.
  */
 
 (() => {
-  let last = null;
+  let clicked = null;
+  const onTwitter = /(^|\.)(x|twitter)\.com$/.test(location.hostname);
 
   addEventListener(
     'contextmenu',
     (event) => {
-      last = { x: event.clientX, y: event.clientY, path: event.composedPath() };
+      // Retenu tout de suite : la page peut bouger pendant que le menu est ouvert.
+      clicked = null;
+      clicked = findMedia(event.clientX, event.clientY, event.composedPath());
+      // Twitter remplace le menu du navigateur par le sien sur ses videos : sans ca,
+      // le notre n'apparait jamais. Ailleurs, le choix du site est respecte.
+      if (onTwitter && clicked?.kind === 'video') event.stopImmediatePropagation();
     },
     true,
   );
@@ -30,6 +36,20 @@
       return url ? { url: new URL(url, document.baseURI).href, kind: 'image' } : null;
     }
     return null;
+  }
+
+  const fileOf = (url) => url.split('?')[0].replace(/\.\w+$/, '');
+
+  /** Sur Twitter, une video qui ne joue pas encore se cache derriere une image. */
+  function twitterMediaOf(element) {
+    const media = mediaOf(element);
+    if (!media) return null;
+    if (media.kind === 'video') return { ...media, url: media.url || element.poster };
+    const video = [...document.querySelectorAll('video')].find(
+      ({ poster }) => poster && fileOf(poster) === fileOf(media.url),
+    );
+    if (video) return { url: video.currentSrc || video.poster, kind: 'video' };
+    return /_video_thumb\//.test(media.url) ? { ...media, kind: 'video' } : media;
   }
 
   function backgroundOf(element) {
@@ -64,15 +84,19 @@
     return found.sort((a, b) => a.area - b.area).map((item) => item.element);
   }
 
-  function findMedia() {
-    if (!last) return null;
-    const { x, y, path } = last;
-    const clicked = path.filter((node) => node instanceof Element);
-    const stack = [...new Set([...clicked.slice(0, 1), ...stackAt(document, x, y)])];
+  function findMedia(x, y, path) {
+    const target = path.find((node) => node instanceof Element);
+    // La visionneuse de Twitter s'ouvre par-dessus le fil : ne rien prendre derriere.
+    const viewer = onTwitter ? target?.closest('[aria-modal="true"]') : null;
+    const front = (element) => !viewer || viewer.contains(element);
+    const stack = [...new Set([target, ...stackAt(document, x, y)])].filter(
+      (element) => element && front(element),
+    );
     const roots = [document, ...path.filter((node) => node instanceof ShadowRoot)];
+    const hidden = hiddenAt(roots, x, y).filter(front);
 
-    for (const element of [...stack, ...hiddenAt(roots, x, y)]) {
-      const media = mediaOf(element);
+    for (const element of [...stack, ...hidden]) {
+      const media = onTwitter ? twitterMediaOf(element) : mediaOf(element);
       if (media) return media;
     }
     // En dernier : un fond est souvent decoratif. Celui de la page ne compte pas.
@@ -85,6 +109,6 @@
   }
 
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-    if (message?.type === 'livememes:media') reply(findMedia());
+    if (message?.type === 'livememes:media') reply(clicked);
   });
 })();

@@ -9,11 +9,19 @@ import {
   MAX_VIDEO_BYTES,
   MediaError,
   STALL_MS,
+  TooLargeError,
   download,
   nameFromUrl,
   prepare,
   tooLarge,
 } from './media.js';
+import {
+  findVideoFiles,
+  gifAddress,
+  isTwitter,
+  largestFirst,
+  photoAddresses,
+} from './twitter.js';
 
 const MENU_ID = 'livememes-open';
 const NO_MEDIA = "Pas d'image ni de video a cet endroit.";
@@ -23,17 +31,21 @@ const STREAMING =
 /** Morceaux lus dans la page : un message entre page et extension est limite a 64 Mo. */
 const SLICE_BYTES = 8 * 1024 * 1024;
 
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.contextMenus.removeAll();
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: "Ouvrir dans l'editeur LiveMemes",
-    // page et link aussi : beaucoup de sites couvrent leurs images d'un calque ou
-    // d'un lien, et le navigateur ne voit alors plus l'image.
-    contexts: ['image', 'video', 'link', 'page'],
-    documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
-  });
+const MENU = {
+  title: "Ouvrir dans l'editeur LiveMemes",
+  // page et link aussi : beaucoup de sites couvrent leurs images d'un calque ou
+  // d'un lien, et le navigateur ne voit alors plus l'image.
+  contexts: ['image', 'video', 'link', 'page'],
+  documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+};
 
+// A chaque demarrage, pas dans onInstalled : apres une mise a jour, le navigateur
+// efface le menu et n'envoie pas toujours cet evenement au nouveau code.
+chrome.contextMenus.create({ id: MENU_ID, ...MENU }, () => {
+  if (chrome.runtime.lastError) chrome.contextMenus.update(MENU_ID, MENU);
+});
+
+chrome.runtime.onInstalled.addListener(async () => {
   // Les onglets deja ouverts n'ont pas page.js : sans ca, il faudrait les recharger.
   for (const tab of await chrome.tabs.query({})) {
     chrome.scripting
@@ -61,9 +73,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 async function send(info, tabId) {
   const frameId = info.frameId ?? 0;
-  const media = info.mediaType
-    ? { url: info.srcUrl ?? '', kind: info.mediaType }
-    : await chrome.tabs.sendMessage(tabId, { type: 'livememes:media' }, { frameId }).catch(() => null);
+  const twitter = isTwitter(info.frameUrl ?? info.pageUrl);
+  const named = info.mediaType ? { url: info.srcUrl ?? '', kind: info.mediaType } : null;
+  // Sur Twitter, l'image que designe le navigateur est parfois l'attente d'une video.
+  const media =
+    named && !twitter
+      ? named
+      : ((await chrome.tabs
+          .sendMessage(tabId, { type: 'livememes:media' }, { frameId })
+          .catch(() => null)) ?? named);
   if (!media) throw new MediaError(NO_MEDIA);
   if (!media.url) throw new MediaError(media.kind === 'video' ? STREAMING : NO_MEDIA);
 
@@ -71,8 +89,49 @@ async function send(info, tabId) {
   await appState();
   await notify(tabId, 'Envoi vers LiveMemes...', 'busy');
 
-  const file = await readMedia(media, tabId, frameId);
-  await openInEditor(file, nameFromUrl(media.url));
+  const { kind } = media;
+  const addresses =
+    twitter && kind === 'video'
+      ? await twitterVideo(media.url, tabId, frameId)
+      : kind === 'image'
+        ? photoAddresses(media.url)
+        : [media.url];
+  const file = await readFirst(addresses, kind, tabId, frameId);
+  // Les fichiers de Twitter portent un code illisible en guise de nom.
+  const label = kind === 'video' ? 'Video Twitter' : 'Image Twitter';
+  await openInEditor(file, twitter ? label : nameFromUrl(media.url));
+}
+
+/** Adresses du fichier complet d'une video ou d'un GIF de Twitter. */
+async function twitterVideo(url, tabId, frameId) {
+  const gif = gifAddress(url);
+  if (gif) return [gif];
+  const [{ result }] = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] },
+    // Les donnees du lecteur ne sont visibles que des scripts de la page.
+    world: 'MAIN',
+    func: findVideoFiles,
+    args: [url],
+  });
+  // Rien pour un direct : il n'existe pas de fichier.
+  if (!result?.length) throw new MediaError(STREAMING);
+  return largestFirst(result);
+}
+
+/** Lit la premiere adresse qui convient, et rend l'erreur de la meilleure sinon. */
+async function readFirst(addresses, kind, tabId, frameId) {
+  let failure;
+  for (const url of addresses) {
+    try {
+      return await readMedia({ url, kind }, tabId, frameId);
+    } catch (error) {
+      const next =
+        error instanceof TooLargeError || (error instanceof MediaError && !error.final);
+      if (!next) throw error;
+      failure ??= error;
+    }
+  }
+  throw failure;
 }
 
 /** Lit le media depuis l'extension, sinon depuis la page qui l'affiche. */

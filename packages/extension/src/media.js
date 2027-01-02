@@ -21,6 +21,9 @@ export class MediaError extends Error {
   }
 }
 
+/** Un fichier plus petit du meme media peut encore convenir. */
+export class TooLargeError extends MediaError {}
+
 const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
 
 /**
@@ -65,7 +68,7 @@ export function nameFromUrl(url) {
 }
 
 export const tooLarge = (max) =>
-  new MediaError(`Ce fichier est trop lourd pour l'editeur (${max / MB} Mo au plus).`, true);
+  new TooLargeError(`Ce fichier est trop lourd pour l'editeur (${max / MB} Mo au plus).`, true);
 
 /** Telecharge une adresse, en coupant des que le plafond est depasse. */
 export async function download(url, { stallMs = STALL_MS, max = MAX_VIDEO_BYTES } = {}) {
