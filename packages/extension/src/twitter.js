@@ -63,40 +63,44 @@ export function findVideoFiles(address) {
   );
   if (!shown) return [];
 
-  let fiber;
-  for (let element = shown; element && !fiber; element = element.parentElement) {
+  let start;
+  for (let element = shown; element && !start; element = element.parentElement) {
     const key = Object.keys(element).find((name) => name.startsWith('__reactFiber$'));
-    fiber = key && element[key];
+    start = key && element[key];
   }
 
-  // Une image d'attente choisie par l'auteur ne dit pas de quelle video il s'agit.
-  let id = (THUMB.exec(shown.poster ?? '') ?? THUMB.exec(address))?.[1];
-  const files = new Set();
-  const seen = new Set();
-
-  for (let level = 0; fiber && level < 40; level++, fiber = fiber.return) {
+  /** Fichiers de la video `id`, ou de la premiere rencontree si `id` est inconnu. */
+  function search(id) {
     // Sans numero, ne pas sortir du lecteur : plus haut commencent les autres tweets.
-    if (!id && (level > 12 || fiber.type === 'article')) break;
-    const queue = [[fiber.memoizedProps, 0]];
-    for (const [value, depth] of queue) {
-      if (typeof value === 'string') {
-        const found = FILE.exec(value)?.[1];
-        if (!found) continue;
-        id ??= found;
-        if (found === id) files.add(value);
-      } else if (value && typeof value === 'object' && !(value instanceof Node)) {
-        if (depth > 8 || seen.has(value) || seen.size > 20_000) continue;
-        seen.add(value);
-        for (const name of Object.keys(value)) {
-          if (name === '_owner') continue;
-          try {
-            queue.push([value[name], depth + 1]);
-          } catch {
-            // Donnee que la page refuse de lire : sans interet ici.
+    const [maxLevel, maxDepth] = id ? [40, 12] : [13, 8];
+    const files = new Set();
+    const seen = new Set();
+    let fiber = start;
+    for (let level = 0; fiber && level < maxLevel; level++, fiber = fiber.return) {
+      if (!id && fiber.type === 'article') break;
+      const queue = [[fiber.memoizedProps, 0]];
+      for (const [value, depth] of queue) {
+        if (typeof value === 'string') {
+          const found = FILE.exec(value)?.[1];
+          if (found && !id) return search(found);
+          if (found && found === id) files.add(value);
+        } else if (value && typeof value === 'object' && !(value instanceof Node)) {
+          if (depth > maxDepth || seen.has(value) || seen.size > 20_000) continue;
+          seen.add(value);
+          for (const name of Object.keys(value)) {
+            if (name === '_owner') continue;
+            try {
+              queue.push([value[name], depth + 1]);
+            } catch {
+              // Donnee que la page refuse de lire : sans interet ici.
+            }
           }
         }
       }
     }
+    return [...files];
   }
-  return [...files];
+
+  // Une image d'attente choisie par l'auteur ne dit pas de quelle video il s'agit.
+  return search((THUMB.exec(shown.poster ?? '') ?? THUMB.exec(address))?.[1]);
 }

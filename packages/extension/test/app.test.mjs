@@ -58,6 +58,14 @@ test('l identifiant de l extension reste celui que l app accepte', () => {
   assert.equal(id, 'dnlllnoocdbdghknodlifjgjpajhjkha');
 });
 
+test('le point d entree change de nom a chaque version, sinon le navigateur garde l ancien code', () => {
+  const worker = manifest.background.service_worker;
+  assert.equal(worker, `worker-${manifest.version}.js`);
+  assert.match(readFileSync(source(worker), 'utf8'), /^import '\.\/background\.js';$/m);
+  const { version } = JSON.parse(readFileSync(source('../package.json'), 'utf8'));
+  assert.equal(version, manifest.version);
+});
+
 test('tous les fichiers du manifest existent', () => {
   const files = [
     manifest.background.service_worker,

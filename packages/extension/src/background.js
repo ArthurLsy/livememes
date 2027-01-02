@@ -31,17 +31,21 @@ const STREAMING =
 /** Morceaux lus dans la page : un message entre page et extension est limite a 64 Mo. */
 const SLICE_BYTES = 8 * 1024 * 1024;
 
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.contextMenus.removeAll();
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: "Ouvrir dans l'editeur LiveMemes",
-    // page et link aussi : beaucoup de sites couvrent leurs images d'un calque ou
-    // d'un lien, et le navigateur ne voit alors plus l'image.
-    contexts: ['image', 'video', 'link', 'page'],
-    documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
-  });
+const MENU = {
+  title: "Ouvrir dans l'editeur LiveMemes",
+  // page et link aussi : beaucoup de sites couvrent leurs images d'un calque ou
+  // d'un lien, et le navigateur ne voit alors plus l'image.
+  contexts: ['image', 'video', 'link', 'page'],
+  documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+};
 
+// A chaque demarrage, pas dans onInstalled : apres une mise a jour, le navigateur
+// efface le menu et n'envoie pas toujours cet evenement au nouveau code.
+chrome.contextMenus.create({ id: MENU_ID, ...MENU }, () => {
+  if (chrome.runtime.lastError) chrome.contextMenus.update(MENU_ID, MENU);
+});
+
+chrome.runtime.onInstalled.addListener(async () => {
   // Les onglets deja ouverts n'ont pas page.js : sans ca, il faudrait les recharger.
   for (const tab of await chrome.tabs.query({})) {
     chrome.scripting
