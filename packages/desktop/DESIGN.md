@@ -1,7 +1,7 @@
 # Charte LiveMemes
 
 Reference visuelle du client desktop (reglages, tutoriel, overlay, installeurs).
-Les reglages et le tutoriel suivent la maquette de l'issue #69 ; le reste en
+Les reglages et le tutoriel suivent la maquette d'Arthur (#69) ; le reste en
 decline les memes regles.
 
 Les variables vivent dans [`src/renderer/tokens.css`](src/renderer/tokens.css),

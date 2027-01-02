@@ -204,8 +204,11 @@ nextButton.addEventListener('click', () => {
 });
 
 function closeTutorial(): void {
+  const target = reopened ? $<HTMLButtonElement>('tutorialButton') : navItems.get(page);
   reopened = false;
   showStep(null);
+  // Le bouton clique vient de disparaitre : le clavier reprend dans les reglages.
+  target?.focus();
 }
 
 $<HTMLButtonElement>('closeTutorial').addEventListener('click', closeTutorial);
@@ -230,9 +233,11 @@ function applyUpdater({ mode, currentVersion, update }: AppState['updater']): vo
   const text = $<HTMLElement>('updateText');
   const button = $<HTMLButtonElement>('updateButton');
   const shortcut = $<HTMLButtonElement>('tutorialUpdate');
+  const note = $<HTMLElement>('tutorialUpdateText');
 
   $<HTMLElement>('updateRow').hidden = mode === 'disabled';
   shortcut.hidden = true;
+  note.hidden = true;
   if (mode === 'disabled') return;
 
   $<HTMLElement>('appVersion').textContent = `Version ${currentVersion}`;
@@ -262,6 +267,7 @@ function applyUpdater({ mode, currentVersion, update }: AppState['updater']): vo
     case 'downloading':
       text.textContent = `Telechargement de la ${update.version} : ${update.percent} %`;
       button.hidden = true;
+      note.hidden = false;
       break;
     case 'ready':
       text.textContent = `Version ${update.version} prete`;
@@ -271,8 +277,13 @@ function applyUpdater({ mode, currentVersion, update }: AppState['updater']): vo
       break;
     case 'error':
       text.textContent = update.message;
+      note.hidden = false;
+      shortcut.hidden = false;
+      shortcut.textContent = 'Rechercher une mise a jour';
       break;
   }
+  note.textContent = text.textContent;
+  note.classList.toggle('is-error', update.state === 'error');
 }
 
 /* -------------------------------------------------------------------------- */
@@ -368,6 +379,8 @@ function apply(state: AppState): void {
     reopened = false;
     page = 'memes';
     armUnlink(false);
+    // Sinon le champ du code ignorerait les touches.
+    void setRecording(false);
   }
   applyUpdater(state.updater);
   applyStatus(state);
@@ -748,27 +761,38 @@ $<HTMLButtonElement>('previewButton').addEventListener('click', () => {
   previewTimer = setTimeout(() => (label.textContent = 'Tester'), 1600);
 });
 
-$<HTMLButtonElement>('updateButton').addEventListener('click', () => {
-  if (updateState === 'available' || updateState === 'ready') void window.livememes.applyUpdate();
-  else void window.livememes.checkUpdate();
-});
-
-$<HTMLButtonElement>('tutorialUpdate').addEventListener('click', () => void window.livememes.applyUpdate());
+for (const id of ['updateButton', 'tutorialUpdate']) {
+  $<HTMLButtonElement>(id).addEventListener('click', () => {
+    if (updateState === 'available' || updateState === 'ready') void window.livememes.applyUpdate();
+    else void window.livememes.checkUpdate();
+  });
+}
 
 /* Delier demande une confirmation : un deuxieme clic, sur le meme bouton. */
 const unlinkButton = $<HTMLButtonElement>('unlinkButton');
 const ARMED_MS = 4000;
+/** Un double-clic ne vaut pas confirmation. */
+const DOUBLE_CLICK_MS = 500;
+let armedAt = 0;
 let armedTimer: ReturnType<typeof setTimeout> | undefined;
 
 function armUnlink(on: boolean): void {
   clearTimeout(armedTimer);
   unlinkButton.classList.toggle('is-armed', on);
   unlinkButton.textContent = on ? 'Confirmer' : 'Delier';
-  if (on) armedTimer = setTimeout(() => armUnlink(false), ARMED_MS);
+  if (!on) return;
+  armedAt = performance.now();
+  armedTimer = setTimeout(() => armUnlink(false), ARMED_MS);
 }
+
+// Entree gardee enfoncee repete le clic : seul le premier appui compte.
+unlinkButton.addEventListener('keydown', (event) => {
+  if (event.repeat) event.preventDefault();
+});
 
 unlinkButton.addEventListener('click', () => {
   const confirmed = unlinkButton.classList.contains('is-armed');
+  if (confirmed && performance.now() - armedAt < DOUBLE_CLICK_MS) return;
   armUnlink(!confirmed);
   if (confirmed) void window.livememes.unlink();
 });

@@ -299,6 +299,19 @@ code {
   padding: 0 4px;
 }
 
+/* Mise a jour pendant le tutoriel, au-dessus de son bouton. */
+.side__note {
+  margin-bottom: -10px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.side__note.is-error {
+  color: var(--red-text);
+}
+
 .dot {
   flex: none;
   width: 8px;
