@@ -10,116 +10,369 @@
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
-    <header class="head">
-      <img class="logo" src="logo.svg" alt="LiveMemes" />
-      <div class="head__side">
-        <button type="button" class="pill press" id="tutorialButton" hidden>
-          <span class="pill__badge" aria-hidden="true">?</span>
-          <span>Tutoriel</span>
+    <div class="side">
+      <div class="brand">
+        <svg class="brand__mark" id="logo" width="40" height="40" viewBox="0 0 120 120" aria-hidden="true">
+          <path class="brand__bubble" d="M40 14 H80 A28 28 0 0 1 108 42 V64 A28 28 0 0 1 80 92 H62 L36 112 L38 92 H40 A28 28 0 0 1 12 64 V42 A28 28 0 0 1 40 14 Z" stroke-width="4" stroke-linejoin="round" />
+          <circle class="brand__eye" cx="44" cy="38" r="5" />
+          <circle class="brand__eye" cx="76" cy="38" r="5" />
+          <path class="brand__mouth brand__mouth--live" d="M36 56V72M48 56V64M60 56V60M72 56V64M84 56V72" />
+          <path class="brand__mouth brand__mouth--quiet" d="M36 64V64.1M48 64V64.1M60 64V64.1M72 64V64.1M84 64V64.1" />
+          <circle class="brand__badge" cx="102" cy="20" r="11" stroke-width="5" />
+        </svg>
+        <div class="brand__name"><span>live</span>memes</div>
+      </div>
+
+      <!-- Reglages -->
+      <div class="side__body" id="settingsSide" hidden>
+        <button type="button" class="open-editor press" id="editorButton">
+          <span class="open-editor__label">Ouvrir l'editeur</span>
+          <span class="open-editor__keys" id="editorKeys" hidden></span>
         </button>
-        <div class="pill status" id="status" role="status">
-          <span class="dot" id="dot"><span class="dot__ping"></span></span>
-          <span class="status__text" id="statusText">…</span>
+
+        <nav class="nav" aria-label="Reglages">
+          <button type="button" class="nav__item" data-nav="memes">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="3" /><path d="M8.5 20.5h7" /></svg>
+            <span>Memes</span>
+            <span class="nav__alert" role="img" aria-label="a regler" hidden></span>
+          </button>
+          <button type="button" class="nav__item" data-nav="voice">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5" /><path d="M3 19.5a6 6 0 0 1 12 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18 14.6a6 6 0 0 1 3 4.9" /></svg>
+            <span>Salon vocal</span>
+            <span class="nav__alert" role="img" aria-label="a regler" hidden></span>
+          </button>
+          <button type="button" class="nav__item" data-nav="editor">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z" /><path d="M14.5 6l3.5 3.5" /></svg>
+            <span>Editeur</span>
+            <span class="nav__alert" role="img" aria-label="a regler" hidden></span>
+          </button>
+          <button type="button" class="nav__item" data-nav="app">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
+            <span>Application</span>
+            <span class="nav__alert" role="img" aria-label="a regler" hidden></span>
+          </button>
+        </nav>
+
+        <button type="button" role="switch" aria-checked="false" class="mute" id="muted">
+          <span class="row__text">
+            <span class="row__title">Sourdine</span>
+            <span class="mute__state" id="mutedText"></span>
+          </span>
+          <span class="switch switch--red"><span class="switch__knob"></span></span>
+        </button>
+
+        <div class="account">
+          <span class="avatar" aria-hidden="true">
+            <span id="initial"></span>
+            <img id="avatar" alt="" hidden />
+          </span>
+          <div class="account__text">
+            <div class="account__name" id="username"></div>
+            <div class="status" role="status"><span class="dot"></span><span class="status__text"></span></div>
+          </div>
         </div>
       </div>
-    </header>
 
-    <p class="notice" id="statusDetail" hidden></p>
+      <!-- Tutoriel -->
+      <div class="side__body" id="tutorialSide" hidden>
+        <ol class="steps" id="steps" aria-label="Etapes">
+          <li data-step-item="welcome"><span>Bienvenue</span></li>
+          <li data-step-item="discord"><span>Demander un code</span></li>
+          <li data-step-item="code"><span>Coller le code</span></li>
+          <li data-step-item="done"><span>Tester</span></li>
+          <li data-step-item="tips"><span>Envoyer des memes</span></li>
+        </ol>
+        <!-- Sans reglages visibles, une mise a jour prete s'installe d'ici. -->
+        <button type="button" class="btn press" id="tutorialUpdate" hidden></button>
+        <button type="button" class="btn press" id="closeTutorial" hidden>Fermer le tutoriel</button>
+        <div class="status status--alone" role="status"><span class="dot"></span><span class="status__text"></span></div>
+      </div>
+    </div>
 
-    <main>
+    <main id="main">
+      <p class="notice" id="statusDetail" role="status" hidden></p>
+
+      <!-- Memes -->
+      <section class="page" data-page="memes" aria-labelledby="memesTitle" hidden>
+        <header class="page__head">
+          <div>
+            <h1 id="memesTitle">Memes</h1>
+            <p>Ou et comment ils s'affichent chez toi</p>
+          </div>
+          <button type="button" class="btn press" id="previewButton">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4 2.5v11l9.5-5.5z" /></svg>
+            <span id="previewLabel">Tester</span>
+          </button>
+        </header>
+
+        <div class="map">
+          <div class="map__screens" id="memesMap" role="group" aria-label="Apercu de tes ecrans"></div>
+          <p class="map__hint" id="memesHint"></p>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="row__title" id="screensTitle">Ecrans</div>
+            <button type="button" class="btn btn--small press" id="identifyButton">Identifier</button>
+            <div class="seg" role="group" aria-labelledby="screensTitle">
+              <button type="button" data-mode="primary">Principal</button>
+              <button type="button" data-mode="all">Tous</button>
+              <button type="button" data-mode="custom">Au choix</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row__title" id="positionTitle">Position</div>
+            <div class="seg" role="group" aria-labelledby="positionTitle">
+              <button type="button" data-top-left="false">Choix de l'expediteur</button>
+              <button type="button" data-top-left="true">En haut a gauche</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row__title" id="volumeTitle">Volume des videos</div>
+            <div
+              class="volume"
+              id="volume"
+              role="slider"
+              tabindex="0"
+              aria-labelledby="volumeTitle"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            ></div>
+            <div class="volume__pct" id="volumePct" aria-hidden="true"></div>
+          </div>
+          <button type="button" role="switch" aria-checked="false" class="row" id="closeButton">
+            <span class="row__text">
+              <span class="row__title">Croix de fermeture</span>
+              <span class="row__sub">Un clic dessus ferme le meme affiche</span>
+            </span>
+            <span class="switch"><span class="switch__knob"></span></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Salon vocal (#22) -->
+      <section class="page" data-page="voice" aria-labelledby="voiceTitle" hidden>
+        <header class="page__head">
+          <div>
+            <h1 id="voiceTitle">Salon vocal</h1>
+            <p>Une colonne d'avatars montre qui est avec toi</p>
+          </div>
+        </header>
+
+        <div class="map">
+          <div class="map__screens is-column" id="voiceMap" role="group" aria-label="Apercu de tes ecrans"></div>
+          <p class="map__hint" id="voiceHint"></p>
+        </div>
+
+        <div class="card">
+          <button type="button" role="switch" aria-checked="false" class="row" id="presenceShow">
+            <span class="row__text">
+              <span class="row__title">Afficher la colonne</span>
+              <span class="row__sub">Pastille verte : la personne voit les memes</span>
+            </span>
+            <span class="switch"><span class="switch__knob"></span></span>
+          </button>
+          <div class="row" data-needs-column>
+            <div class="row__title" id="sideTitle">Cote de l'ecran</div>
+            <div class="seg" role="group" aria-labelledby="sideTitle">
+              <button type="button" data-presence-side="left">Gauche</button>
+              <button type="button" data-presence-side="right">Droite</button>
+            </div>
+          </div>
+          <div class="row" data-needs-column>
+            <div class="row__title" id="sizeTitle">Taille des avatars</div>
+            <div class="seg" role="group" aria-labelledby="sizeTitle">
+              <button type="button" data-presence-size="small">Petite</button>
+              <button type="button" data-presence-size="medium">Moyenne</button>
+              <button type="button" data-presence-size="large">Grande</button>
+            </div>
+          </div>
+        </div>
+        <p class="note">Les autres membres du salon voient aussi si ton overlay est actif.</p>
+      </section>
+
+      <!-- Editeur -->
+      <section class="page" data-page="editor" aria-labelledby="editorTitle" hidden>
+        <header class="page__head">
+          <div>
+            <h1 id="editorTitle">Editeur</h1>
+            <p>Les raccourcis pour l'ouvrir plus vite</p>
+          </div>
+        </header>
+
+        <!-- Raccourci (#60) -->
+        <div class="card">
+          <button type="button" role="switch" aria-checked="false" class="row" id="editorShortcutOn">
+            <span class="row__text">
+              <span class="row__title">Ouvrir en plein jeu</span>
+              <span class="row__sub">Un raccourci clavier ouvre l'editeur par-dessus le jeu</span>
+            </span>
+            <span class="switch"><span class="switch__knob"></span></span>
+          </button>
+          <div class="more" id="shortcutOptions" hidden>
+            <div class="shortcut">
+              <div class="row__title" id="shortcutTitle">Raccourci</div>
+              <div class="shortcut__keys" id="shortcutKeys" role="status" aria-labelledby="shortcutTitle shortcutKeys"></div>
+              <button type="button" class="btn press" id="shortcutButton"></button>
+            </div>
+            <p class="error" id="shortcutError" role="alert" hidden></p>
+            <p class="more__note" id="shortcutNote"></p>
+          </div>
+        </div>
+
+        <!-- Extension navigateur (#63) -->
+        <div class="card">
+          <button type="button" role="switch" aria-checked="false" class="row" id="browserExtension">
+            <span class="row__text">
+              <span class="row__title">Extension navigateur</span>
+              <span class="row__sub">Clic droit sur une image pour l'ouvrir dans l'editeur</span>
+            </span>
+            <span class="switch"><span class="switch__knob"></span></span>
+          </button>
+          <div class="more more--guide" id="extensionOptions" hidden>
+            <p class="error" id="extensionError" role="alert" hidden></p>
+            <button type="button" class="fold" id="guideButton" aria-expanded="false" aria-controls="guide">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l6 4-6 4z" /></svg>
+              <span>Installer l'extension dans ton navigateur</span>
+            </button>
+            <div class="guide" id="guide" hidden>
+              <ol>
+                <li><span>Ouvre <code>chrome://extensions</code> ou <code>edge://extensions</code>.</span></li>
+                <li><span>Active le <strong>mode developpeur</strong>.</span></li>
+                <li><span>Clique sur <strong>Charger l'extension non empaquetee</strong>.</span></li>
+                <li><span>Choisis le dossier de l'extension. Colle son chemin si tu ne le trouves pas.</span></li>
+              </ol>
+              <div class="guide__actions">
+                <button type="button" class="btn btn--accent press" id="extensionFolder">Ouvrir le dossier</button>
+                <button type="button" class="btn press" id="extensionCopy">Copier le chemin</button>
+              </div>
+              <p class="more__note">A faire une seule fois. Marche avec Chrome, Edge, Brave, Opera et Vivaldi.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Application -->
+      <section class="page" data-page="app" aria-labelledby="appTitle" hidden>
+        <header class="page__head">
+          <div>
+            <h1 id="appTitle">Application</h1>
+            <p>Demarrage, mises a jour et compte</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <button type="button" role="switch" aria-checked="false" class="row" id="launchAtLogin">
+            <span class="row__text">
+              <span class="row__title">Lancer au demarrage</span>
+              <span class="row__sub">LiveMemes s'ouvre avec ta session</span>
+            </span>
+            <span class="switch"><span class="switch__knob"></span></span>
+          </button>
+          <div class="row" id="updateRow" hidden>
+            <div class="row__text">
+              <div class="row__title" id="appVersion"></div>
+              <div class="row__sub" id="updateText" role="status"></div>
+            </div>
+            <button type="button" class="btn press" id="updateButton"></button>
+          </div>
+          <div class="row">
+            <div class="row__text">
+              <div class="row__title">Tutoriel</div>
+              <div class="row__sub">Revoir comment envoyer et recevoir des memes</div>
+            </div>
+            <button type="button" class="btn press" id="tutorialButton">Revoir</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="row__text">
+              <div class="row__title">Appareil lie a ton compte</div>
+              <div class="row__sub" id="serverLabel"></div>
+            </div>
+            <button type="button" class="btn btn--danger" id="unlinkButton">Delier</button>
+          </div>
+        </div>
+        <p class="note">L'app reste dans la barre de menus. Ferme cette fenetre sans crainte.</p>
+      </section>
+
       <!-- Tutoriel : affiche tant que l'appareil n'est pas lie, ou rouvert depuis les reglages -->
-      <section class="card tutorial" id="tutorial" hidden>
-        <div class="steps" id="stepDots"></div>
-
+      <section class="tutorial" id="tutorial" hidden>
         <div class="step" data-step="welcome">
-          <p class="step__kicker">Bienvenue</p>
-          <h2>Des memes en plein ecran, envoyes depuis Discord</h2>
-          <p class="muted">
+          <h1>Des memes en plein ecran, envoyes depuis Discord</h1>
+          <p>
             Quand quelqu'un de ton salon vocal envoie un meme avec <code>/meme</code>, il s'affiche
             ici, par-dessus ton jeu ou ton navigateur, sans jamais bloquer un clic.
           </p>
-          <p class="muted">
-            Pour ca, l'app doit savoir qui tu es sur Discord. Ca prend une minute.
-          </p>
+          <p>Pour ca, l'app doit savoir qui tu es sur Discord. Ca prend une minute.</p>
         </div>
 
         <div class="step" data-step="discord">
-          <p class="step__kicker">Dans Discord</p>
-          <h2>Demande un code au bot</h2>
+          <h1>Demande un code au bot</h1>
           <p class="notice" id="revokedNotice" hidden></p>
           <ol class="howto">
             <li>Ouvre n'importe quel salon textuel du serveur ou le bot LiveMemes est present.</li>
             <li>Tape <code>/livememes link</code> puis choisis la commande dans la liste et valide.</li>
             <li>Le bot repond avec un code. Ce message n'est visible que par toi.</li>
           </ol>
-
           <div class="mock" aria-hidden="true">
             <div class="mock__msg">
               <div class="mock__avatar"></div>
               <div>
-                <div class="mock__author">LiveMemes <span class="mock__tag">APP</span></div>
+                <div class="mock__author">LiveMemes</div>
                 <div><strong>Connecte ton overlay</strong></div>
-                <div>Code : <code>K7XQ4MPA</code></div>
+                <div>Code : <span class="mock__code">K7XQ4MPA</span></div>
                 <div class="mock__eph">Visible uniquement par toi</div>
               </div>
             </div>
-            <div class="mock__input"><span class="mock__cmd">/livememes link</span></div>
+            <div class="mock__input">/livememes link</div>
           </div>
         </div>
 
         <div class="step" data-step="code">
-          <p class="step__kicker">Dans l'app</p>
-          <h2>Colle le code ici</h2>
-
-          <div id="pairForm">
-            <p class="muted">
+          <h1>Colle le code ici</h1>
+          <div class="pair" id="pairForm">
+            <p>
               Copie le code du message du bot et colle-le ci-dessous.
-              <strong>Il expire au bout de quelques minutes</strong> (l'heure limite est dans
-              le message) : s'il est perime, refais simplement <code>/livememes link</code>.
+              <strong>Il expire au bout de quelques minutes</strong> : s'il est perime, refais
+              simplement <code>/livememes link</code>.
             </p>
-
             <label class="field">
               <span>Code d'appairage</span>
               <input id="code" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="XXXXXXXX" />
             </label>
-
-            <p class="error" id="pairError" hidden></p>
-            <button type="button" class="btn btn--lime btn--block press" id="pairButton">Connecter</button>
+            <p class="error" id="pairError" role="alert" hidden></p>
+            <button type="button" class="btn btn--lime press" id="pairButton">Connecter</button>
           </div>
-
-          <p class="muted" id="alreadyLinked" hidden>
-            Cet appareil est deja lie a ton compte : rien a faire ici.
-          </p>
+          <p id="alreadyLinked" hidden>Cet appareil est deja lie a ton compte : rien a faire ici.</p>
         </div>
 
         <div class="step" data-step="done">
-          <p class="step__kicker">C'est lie</p>
-          <div class="user">
+          <h1>C'est lie, fais un essai</h1>
+          <div class="card user">
             <span class="avatar" aria-hidden="true">
-              <span class="avatar__initial" id="doneInitial"></span>
+              <span id="doneInitial"></span>
               <img id="doneAvatar" alt="" hidden />
             </span>
-            <div>
-              <div class="muted">Connecte en tant que</div>
-              <div class="user__name" id="doneUsername"></div>
+            <div class="account__text">
+              <div class="row__sub">Connecte en tant que</div>
+              <div class="account__name" id="doneUsername"></div>
             </div>
           </div>
-          <p class="muted">
-            Verifie que tout s'affiche bien : le meme de test n'apparait que sur ton ecran.
-          </p>
-          <button type="button" class="btn btn--lime btn--block press" id="testButton">Envoyer un meme de test</button>
+          <p>Verifie que tout s'affiche bien : le meme de test n'apparait que sur ton ecran.</p>
+          <button type="button" class="btn btn--lime press" id="testButton">Envoyer un meme de test</button>
         </div>
 
         <div class="step" data-step="tips">
-          <p class="step__kicker">Pour aller plus loin</p>
-          <h2>Tout se passe dans un salon vocal</h2>
+          <h1>Tout se passe dans un salon vocal</h1>
           <ul class="howto">
             <li>
               Rejoins un <strong>salon vocal</strong> : tu recois les memes des personnes presentes,
               et les tiens partent vers elles.
             </li>
             <li><code>/meme url</code> ou <code>/meme fichier</code> envoie un meme a tout le salon.</li>
-            <li><code>/livememes mute</code> coupe la reception, la barre de menus aussi.</li>
+            <li><code>/livememes mute</code> coupe la reception, la <strong>Sourdine</strong> de l'app aussi.</li>
             <li>L'app reste dans la barre de menus : fermer cette fenetre ne l'arrete pas.</li>
           </ul>
         </div>
@@ -129,253 +382,24 @@
           <button type="button" class="btn btn--accent press" id="nextButton">Suivant</button>
         </div>
       </section>
-
-      <!-- Vue liee : reglages -->
-      <div class="linked" id="linkedCard" hidden>
-        <section class="card hero" id="hero">
-          <span class="avatar avatar--hero" aria-hidden="true">
-            <span class="avatar__initial" id="initial"></span>
-            <img id="avatar" alt="" hidden />
-          </span>
-          <div class="hero__text">
-            <div class="hero__name" id="username"></div>
-            <div class="hero__server" id="serverLabel"></div>
-          </div>
-          <svg class="hero__mark" width="108" height="108" viewBox="0 0 120 120" aria-hidden="true">
-            <path class="hero__bubble" d="M40 14 H80 A28 28 0 0 1 108 42 V64 A28 28 0 0 1 80 92 H62 L36 112 L38 92 H40 A28 28 0 0 1 12 64 V42 A28 28 0 0 1 40 14 Z" stroke-width="4" stroke-linejoin="round" />
-            <circle class="hero__feat" cx="44" cy="38" r="5" />
-            <circle class="hero__feat" cx="76" cy="38" r="5" />
-            <rect class="hero__feat eq" x="32" y="52" width="8" height="24" rx="4" />
-            <rect class="hero__feat eq" x="44" y="52" width="8" height="16" rx="4" />
-            <rect class="hero__feat eq" x="56" y="52" width="8" height="12" rx="4" />
-            <rect class="hero__feat eq" x="68" y="52" width="8" height="16" rx="4" />
-            <rect class="hero__feat eq" x="80" y="52" width="8" height="24" rx="4" />
-            <circle class="hero__badge ping" cx="102" cy="20" r="11" />
-            <circle class="hero__badge" cx="102" cy="20" r="11" stroke-width="5" />
-          </svg>
-        </section>
-
-        <section class="tiles">
-          <button type="button" role="switch" aria-checked="false" class="tile tile--red press" id="muted">
-            <span class="tile__top">
-              <span class="tile__icon">
-                <svg class="icon-on" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
-                <svg class="icon-off" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6" /><path d="M18 6.5a8 8 0 0 1 0 11" /></svg>
-              </span>
-              <span class="tile__track"><span class="tile__knob"></span></span>
-            </span>
-            <span class="tile__text">
-              <span class="tile__title">Sourdine</span>
-              <span class="tile__sub">Plus aucun meme ne s'affiche</span>
-            </span>
-          </button>
-
-          <button type="button" role="switch" aria-checked="false" class="tile tile--lime press" id="launchAtLogin">
-            <span class="tile__top">
-              <span class="tile__icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8" /><path d="M6.6 6.9a8 8 0 1 0 10.8 0" /></svg>
-              </span>
-              <span class="tile__track"><span class="tile__knob"></span></span>
-            </span>
-            <span class="tile__text">
-              <span class="tile__title">Au demarrage</span>
-              <span class="tile__sub">Demarre avec la session</span>
-            </span>
-          </button>
-        </section>
-
-        <button type="button" role="switch" aria-checked="false" class="tile tile--row tile--violet press" id="closeButton">
-          <span class="tile__icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9 9l6 6M15 9l-6 6" /></svg>
-          </span>
-          <span class="tile__text">
-            <span class="tile__title">Croix de fermeture</span>
-            <span class="tile__sub">Ferme un meme d'un clic, en haut a droite</span>
-          </span>
-          <span class="tile__track"><span class="tile__knob"></span></span>
-        </button>
-
-        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="topLeft">
-          <span class="tile__icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" /><rect x="6" y="7.5" width="6" height="4.5" rx="1.2" /></svg>
-          </span>
-          <span class="tile__text">
-            <span class="tile__title">Memes en haut a gauche</span>
-            <span class="tile__sub">Le centre de l'ecran reste libre pour jouer</span>
-          </span>
-          <span class="tile__track"><span class="tile__knob"></span></span>
-        </button>
-
-        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="presenceShow">
-          <span class="tile__icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="18" cy="16.5" r="2.5" /></svg>
-          </span>
-          <span class="tile__text">
-            <span class="tile__title">Qui est dans le vocal</span>
-            <span class="tile__sub">Avatars du salon sur le cote, pastille verte s'ils voient les memes</span>
-          </span>
-          <span class="tile__track"><span class="tile__knob"></span></span>
-        </button>
-
-        <section class="card panel" id="presenceOptions" hidden>
-          <div class="panel__head"><h2>Colonne du vocal</h2></div>
-          <div class="presence-options">
-            <div class="option-row">
-              <span class="option-row__label" id="presenceSideLabel">Cote</span>
-              <div class="choices" role="radiogroup" aria-labelledby="presenceSideLabel">
-                <button type="button" role="radio" aria-checked="false" class="choice press" data-presence-side="left">Gauche</button>
-                <button type="button" role="radio" aria-checked="false" class="choice press" data-presence-side="right">Droite</button>
-              </div>
-            </div>
-            <div class="option-row">
-              <span class="option-row__label" id="presenceSizeLabel">Taille</span>
-              <div class="choices" role="radiogroup" aria-labelledby="presenceSizeLabel">
-                <button type="button" role="radio" aria-checked="false" class="choice press" data-presence-size="small">Petite</button>
-                <button type="button" role="radio" aria-checked="false" class="choice press" data-presence-size="medium">Moyenne</button>
-                <button type="button" role="radio" aria-checked="false" class="choice press" data-presence-size="large">Grande</button>
-              </div>
-            </div>
-            <div class="option-row" id="presenceDisplayRow" hidden>
-              <span class="option-row__label" id="presenceDisplayLabel">Ecran</span>
-              <div class="choices choices--wrap" role="radiogroup" aria-labelledby="presenceDisplayLabel" id="presenceDisplays"></div>
-            </div>
-            <p class="muted presence-note">Les autres membres du salon voient aussi si ton overlay est actif.</p>
-          </div>
-        </section>
-
-        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="editorShortcutOn">
-          <span class="tile__icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3" /><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8" /></svg>
-          </span>
-          <span class="tile__text">
-            <span class="tile__title">Editeur en plein jeu</span>
-            <span class="tile__sub">Un raccourci clavier l'ouvre par-dessus le jeu</span>
-          </span>
-          <span class="tile__track"><span class="tile__knob"></span></span>
-        </button>
-
-        <section class="card panel" id="shortcutOptions" hidden>
-          <div class="panel__head"><h2 id="shortcutTitle">Raccourci de l'editeur</h2></div>
-          <div class="shortcut">
-            <div class="shortcut__keys" id="shortcutKeys" role="status" aria-labelledby="shortcutTitle shortcutKeys"></div>
-            <button type="button" class="btn press" id="shortcutButton"></button>
-          </div>
-          <p class="shortcut__error" id="shortcutError" role="alert" hidden></p>
-          <p class="muted shortcut__note" id="shortcutNote"></p>
-        </section>
-
-        <button type="button" role="switch" aria-checked="false" class="tile tile--row press" id="browserExtension">
-          <span class="tile__icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3" /><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01M12 11.5v5M9.8 14.5l2.2 2.2 2.2-2.2" /></svg>
-          </span>
-          <span class="tile__text">
-            <span class="tile__title">Extension navigateur</span>
-            <span class="tile__sub">Clic droit sur une image pour l'ouvrir dans l'editeur</span>
-          </span>
-          <span class="tile__track"><span class="tile__knob"></span></span>
-        </button>
-
-        <section class="card panel" id="extensionOptions" hidden>
-          <div class="panel__head"><h2>Installer l'extension</h2></div>
-          <p class="guide__error" id="extensionError" role="alert" hidden></p>
-          <ol class="guide">
-            <li><span>Dans ton navigateur, ouvre <code>chrome://extensions</code> ou <code>edge://extensions</code>.</span></li>
-            <li><span>Active le <strong>mode developpeur</strong>.</span></li>
-            <li><span>Clique sur <strong>Charger l'extension non empaquetee</strong>.</span></li>
-            <li><span>Choisis le dossier de l'extension. Colle son chemin si tu ne le trouves pas.</span></li>
-          </ol>
-          <div class="guide__actions">
-            <button type="button" class="btn btn--accent press" id="extensionFolder">Ouvrir le dossier</button>
-            <button type="button" class="btn press" id="extensionCopy">Copier le chemin</button>
-          </div>
-          <p class="muted guide__note">A faire une seule fois. Marche avec Chrome, Edge, Brave, Opera et Vivaldi.</p>
-        </section>
-
-        <section class="card panel">
-          <div class="panel__head">
-            <h2 id="screensTitle">Ecrans d'affichage</h2>
-            <button type="button" class="btn btn--small press" id="identifyButton">Identifier</button>
-          </div>
-          <div class="screens" role="radiogroup" aria-labelledby="screensTitle">
-            <button type="button" role="radio" aria-checked="false" class="screen press" data-mode="primary">
-              <svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true">
-                <rect class="lit" x="1.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <rect class="dim" x="23.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <path class="lit" d="M6.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-                <path class="dim" d="M28.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-              </svg>
-              <span>Ecran principal</span>
-            </button>
-            <button type="button" role="radio" aria-checked="false" class="screen press" data-mode="all">
-              <svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true">
-                <rect class="lit" x="1.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <rect class="lit" x="23.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <path class="lit" d="M6.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-                <path class="lit" d="M28.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-              </svg>
-              <span>Tous les ecrans</span>
-            </button>
-            <button type="button" role="radio" aria-checked="false" class="screen press" data-mode="custom">
-              <svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true">
-                <rect class="dim" x="1.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <rect class="lit" x="23.5" y="1.5" width="19" height="15" rx="4" stroke-width="3" />
-                <path class="dim" d="M6.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-                <path class="lit" d="M28.5 22.5h9" stroke-width="3" stroke-linecap="round" />
-                <path class="check" d="M28.5 9.5l3 3 6-6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>Choisir</span>
-            </button>
-          </div>
-          <div class="display-list" id="displayList" hidden></div>
-          <div class="muted" id="displayHint" hidden></div>
-        </section>
-
-        <section class="card panel">
-          <div class="panel__head">
-            <h2 id="volumeTitle">Volume des videos</h2>
-            <div class="volume__pct" id="volumePct" aria-hidden="true"></div>
-          </div>
-          <div
-            class="volume"
-            id="volume"
-            role="slider"
-            tabindex="0"
-            aria-labelledby="volumeTitle"
-            aria-valuemin="0"
-            aria-valuemax="100"
-          ></div>
-        </section>
-
-        <button type="button" class="btn btn--accent btn--big btn--wide press" id="editorButton">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 15h18M8 19v-4M16 19v-4" /></svg>
-          <span>Ouvrir l'editeur</span>
-        </button>
-
-        <section class="actions">
-          <button type="button" class="btn btn--lime btn--big press" id="previewButton">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" /></svg>
-            <span id="previewLabel">Apercu</span>
-          </button>
-          <button type="button" class="btn btn--danger btn--big press" id="unlinkButton">Delier cet appareil</button>
-        </section>
-      </div>
-
-      <!-- Version et mises a jour : visible lie ou non -->
-      <section class="card update" id="updateCard" hidden>
-        <div>
-          <div class="update__version" id="appVersion"></div>
-          <div class="update__state" id="updateState">
-            <svg class="update__ok" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" /><path d="M4 7.2l2 2 4-4.2" /></svg>
-            <span id="updateText"></span>
-          </div>
-        </div>
-        <button type="button" class="btn press" id="updateButton"></button>
-      </section>
-
-      <p class="hint">
-        L'app reste dans la barre de menus. Ferme cette fenetre sans crainte.
-      </p>
     </main>
+
+    <!-- Meme de demonstration pose sur les ecrans de l'apercu -->
+    <template id="memeTemplate">
+      <span class="mini-meme">
+        <svg width="100%" height="100%" viewBox="0 0 640 400" aria-hidden="true">
+          <circle class="mini-meme__disc" cx="150" cy="200" r="150" />
+          <g transform="translate(48 92) scale(1.75)">
+            <path class="mini-meme__bubble" d="M40 14 H80 A28 28 0 0 1 108 42 V64 A28 28 0 0 1 80 92 H62 L36 112 L38 92 H40 A28 28 0 0 1 12 64 V42 A28 28 0 0 1 40 14 Z" />
+            <circle class="mini-meme__eye" cx="44" cy="38" r="5" />
+            <circle class="mini-meme__eye" cx="76" cy="38" r="5" />
+            <path class="mini-meme__mouth" d="M36 56V72M48 56V64M60 56V60M72 56V64M84 56V72" />
+          </g>
+          <text class="mini-meme__text" x="300" y="215">Ca marche !</text>
+        </svg>
+        <svg class="mini-meme__close" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" /><path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" /></svg>
+      </span>
+    </template>
 
     <script src="settings.js"></script>
   </body>

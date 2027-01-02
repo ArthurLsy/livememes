@@ -91,18 +91,22 @@ etapes :
    personnes presentes (`/meme url`, `/meme fichier`), et `/livememes mute`
    coupe la reception.
 
-Le tutoriel se rouvre depuis le bouton "Tutoriel" en haut des reglages. Si l'appareil
+Le tutoriel se rouvre depuis la page Application des reglages. Si l'appareil
 est delie (`/livememes unlink`, token refuse par le serveur), l'app revient
 d'elle-meme a l'etape `/livememes link`.
 
-Les reglages choisissent ou s'affichent les memes : ecran principal (defaut),
-tous les ecrans, ou une selection. "Identifier" affiche le numero de chaque
-ecran. Un ecran choisi puis debranche est ignore ; si aucun ecran choisi n'est
+Les reglages tiennent en quatre pages : **Memes**, **Salon vocal**, **Editeur** et
+**Application**. Un point rouge dans le menu signale un reglage qui demande ton
+attention, par exemple un raccourci deja pris.
+
+La page Memes dessine tes ecrans tels qu'ils sont places, avec un meme dessus : clique
+sur un ecran pour l'ajouter ou le retirer. Par defaut, seul l'ecran principal sert.
+"Identifier" affiche le numero de chaque ecran. Un ecran choisi puis debranche est ignore ; si aucun ecran choisi n'est
 branche, l'overlay retombe sur l'ecran principal.
 
 <p align="center">
-  <img src="docs/captures/reglages.png" alt="Fenetre de reglages" width="300" />
-  <img src="docs/captures/tutoriel.png" alt="Premiere etape du tutoriel" width="300" />
+  <img src="docs/captures/reglages.png" alt="Page Memes des reglages, avec l'apercu de deux ecrans" width="420" />
+  <img src="docs/captures/tutoriel.png" alt="Tutoriel, etape ou l'on demande un code au bot" width="420" />
 </p>
 
 > **`PUBLIC_URL` compte.** C'est l'URL que les overlays utilisent pour telecharger
@@ -187,7 +191,7 @@ reglages ; elle n'existe pas sous Linux, ou Electron ne connait pas toujours la
 position du curseur hors de ses fenetres (Wayland). Le raccourci et le menu y
 marchent.
 
-Avec un seul ecran, le reglage "Memes en haut a gauche" de l'app affiche tous
+Avec un seul ecran, la position "En haut a gauche" (page Memes) affiche tous
 les memes dans ce coin chez toi, quelle que soit la `position` choisie par
 l'expediteur : le centre reste libre pour jouer. Les autres membres du vocal ne
 sont pas concernes.
@@ -199,7 +203,7 @@ vocal (role requis compris, bots exclus), sans pseudo, avec une pastille :
 verte s'ils recoivent les memes, grise s'ils n'ont pas d'overlay connecte,
 orange barree s'ils sont en sourdine. La colonne se masque quand tu n'es dans
 aucun salon ou que tu y es seul, et resume les gros salons en "+N". Cote,
-taille et ecran se reglent dans l'app ; la colonne ne capte jamais la souris.
+taille et ecran se reglent dans la page Salon vocal ; la colonne ne capte jamais la souris.
 
 Vie privee : tous les membres du salon voient ainsi si ton overlay est installe
 et actif. Pour apparaitre comme sans overlay, ferme l'app.
@@ -231,7 +235,7 @@ ouvre une fenetre de montage rapide, facon story :
   cooldown, sourdine). Le bilan s'affiche dans l'editeur, rien n'est poste dans
   Discord.
 
-**En plein jeu.** "Editeur en plein jeu", dans les reglages de l'app, ouvre
+**En plein jeu.** "Ouvrir en plein jeu", dans la page Editeur des reglages, ouvre
 l'editeur par-dessus le jeu avec un raccourci clavier. C'est eteint par defaut :
 allume-le, puis appuie sur les touches de ton choix (`Ctrl+Shift+E`, `F8`...). Le
 meme raccourci, ou un retour au jeu, cache l'editeur ; le montage reste en place. L'app refuse les
@@ -251,8 +255,8 @@ navigateur a l'app, sur la machine seulement : le serveur n'intervient pas.
 
 A installer une fois :
 
-1. Dans les reglages de l'app, allume **Extension navigateur** (eteint par defaut) et
-   ouvre le dossier de l'extension avec le bouton.
+1. Dans la page Editeur des reglages, allume **Extension navigateur** (eteint par
+   defaut) et ouvre le dossier de l'extension avec le bouton.
 2. Dans le navigateur, ouvre `chrome://extensions` (ou `edge://extensions`) et active le
    **mode developpeur**.
 3. **Charger l'extension non empaquetee**, et choisis ce dossier.

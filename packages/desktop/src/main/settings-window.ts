@@ -11,13 +11,12 @@ export function open(): BrowserWindow {
     return window;
   }
 
+  const room = screen.getPrimaryDisplay().workAreaSize;
   window = new BrowserWindow({
-    // Taille du contenu, barre de titre exclue : celle de la maquette, plus la
-    // croix de fermeture, la position en haut a gauche, l'editeur, son raccourci, l'extension
-    // et la liste des ecrans en mode "Choisir". Plafonnee a l'ecran : sur un
-    // portable, la page defile.
-    width: 520,
-    height: Math.min(1240, screen.getPrimaryDisplay().workAreaSize.height - 40),
+    // Taille du contenu, barre de titre exclue : celle de la maquette (#69).
+    // Plafonnee a l'ecran : sur un petit portable, la page defile.
+    width: Math.min(880, room.width),
+    height: Math.min(660, room.height - 40),
     useContentSize: true,
     resizable: false,
     title: 'LiveMemes',

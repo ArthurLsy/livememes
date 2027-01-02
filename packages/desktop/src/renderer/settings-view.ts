@@ -13,11 +13,11 @@ export interface StatusInput {
 }
 
 export interface StatusView {
-  /** Texte court de la pastille d'en-tete. */
+  /** Texte court, sous le nom du compte. */
   label: string;
-  /** Couleur de la pastille : online pulse, connecting en orange, error en rouge. */
+  /** Couleur du point : online en citron, connecting en orange, error en rouge. */
   cls: 'online' | 'connecting' | 'error';
-  /** Explication affichee sous l'en-tete, null si rien a dire. */
+  /** Explication affichee en haut de la page, null si rien a dire. */
   detail: string | null;
 }
 
@@ -37,11 +37,64 @@ export function statusView({ linked, status, detail, muted }: StatusInput): Stat
   }
 }
 
+export const PAGES = ['memes', 'voice', 'editor', 'app'] as const;
+export type Page = (typeof PAGES)[number];
+
+export interface AttentionInput {
+  editorShortcutOn: boolean;
+  editorShortcut: string | null;
+  editorShortcutActive: boolean;
+  extensionState: 'off' | 'on' | 'taken' | 'failed';
+  updater: { mode: 'auto' | 'manual' | 'disabled'; update: { state: string } };
+}
+
+/** Pages qui portent un point rouge : un reglage allume y attend l'utilisateur. */
+export function pagesToReview(state: AttentionInput): Page[] {
+  const pages: Page[] = [];
+  const shortcut = state.editorShortcutOn && (state.editorShortcut === null || !state.editorShortcutActive);
+  const extension = state.extensionState === 'taken' || state.extensionState === 'failed';
+  if (shortcut || extension) pages.push('editor');
+
+  const update = state.updater.mode !== 'disabled' && ['available', 'ready'].includes(state.updater.update.state);
+  if (update) pages.push('app');
+  return pages;
+}
+
+export interface HintInput {
+  muted: boolean;
+  displays: 'primary' | 'all' | readonly number[];
+  displayList: readonly { id: number; active: boolean }[];
+  presenceShow: boolean;
+}
+
+/** Phrase sous l'apercu de la page Memes. */
+export function memesHint({ muted, displays, displayList }: HintInput): string {
+  if (muted) return "Sourdine active : aucun meme ne s'affiche.";
+  // Choix fait sur des ecrans aujourd'hui debranches : on le dit plutot que de
+  // laisser croire que l'ecran principal a ete choisi.
+  if (typeof displays !== 'string' && !displays.some((id) => displayList.some((display) => display.id === id))) {
+    return "Aucun ecran choisi parmi ceux branches : affichage sur l'ecran principal.";
+  }
+  if (displayList.length < 2) return "Les memes s'affichent sur ton ecran.";
+  return "Clique sur un ecran pour l'ajouter ou le retirer.";
+}
+
+/** Phrase sous l'apercu de la page Salon vocal. */
+export function voiceHint({ displayList, presenceShow }: HintInput): string {
+  if (!presenceShow) return 'La colonne est masquee.';
+  if (displayList.length < 2) return "La colonne s'affiche sur ton ecran.";
+  // La colonne ne va que sur un ecran qui affiche des memes.
+  if (displayList.filter((display) => display.active).length < 2) {
+    return "La colonne suit tes memes. Ajoute un ecran dans la page Memes pour pouvoir choisir.";
+  }
+  return "Clique sur l'ecran qui doit porter la colonne.";
+}
+
 /** Nombre de barres de l'egaliseur de volume, une par tranche de 10 %. */
 export const VOLUME_STEPS = 10;
 
 /** Hauteur de chaque barre en px, en dents de scie comme sur la maquette. */
-export const VOLUME_BAR_HEIGHTS = [14, 20, 18, 26, 24, 32, 30, 38, 36, 44] as const;
+export const VOLUME_BAR_HEIGHTS = [8, 12, 10, 15, 13, 19, 17, 23, 21, 28] as const;
 
 /** Barres allumees pour un volume entre 0 et 1 (un ancien reglage a 5 % pres est arrondi). */
 export function volumeLevel(volume: number): number {
