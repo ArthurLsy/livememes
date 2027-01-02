@@ -4,9 +4,12 @@ import { initialOf } from '../src/renderer/avatar.ts';
 import {
   levelFromKey,
   levelFromPointer,
+  memesHint,
+  pagesToReview,
   statusView,
   VOLUME_BAR_HEIGHTS,
   VOLUME_STEPS,
+  voiceHint,
   volumeLevel,
 } from '../src/renderer/settings-view.ts';
 
@@ -37,6 +40,71 @@ describe('statusView', () => {
 
   it('signale la connexion en cours en orange', () => {
     assert.equal(statusView({ ...base, status: 'connecting' }).cls, 'connecting');
+  });
+});
+
+describe('pagesToReview', () => {
+  const calm = {
+    editorShortcutOn: true,
+    editorShortcut: 'Alt+P',
+    editorShortcutActive: true,
+    extensionState: 'on' as const,
+    updater: { mode: 'auto' as const, update: { state: 'upToDate' } },
+  };
+
+  it('ne signale rien quand tout marche', () => {
+    assert.deepEqual(pagesToReview(calm), []);
+  });
+
+  it('signale un raccourci pris ou pas encore choisi, seulement s il est allume', () => {
+    assert.deepEqual(pagesToReview({ ...calm, editorShortcutActive: false }), ['editor']);
+    assert.deepEqual(pagesToReview({ ...calm, editorShortcut: null }), ['editor']);
+    assert.deepEqual(pagesToReview({ ...calm, editorShortcutOn: false, editorShortcutActive: false }), []);
+  });
+
+  it('signale une extension injoignable', () => {
+    assert.deepEqual(pagesToReview({ ...calm, extensionState: 'taken' }), ['editor']);
+    assert.deepEqual(pagesToReview({ ...calm, extensionState: 'off' }), []);
+  });
+
+  it('signale une mise a jour qui attend un clic, pas un telechargement en cours', () => {
+    const at = (state: string) => pagesToReview({ ...calm, updater: { mode: 'auto', update: { state } } });
+    assert.deepEqual(at('ready'), ['app']);
+    assert.deepEqual(at('available'), ['app']);
+    assert.deepEqual(at('downloading'), []);
+  });
+});
+
+describe('phrases sous l apercu', () => {
+  const two = [
+    { id: 1, active: true },
+    { id: 2, active: false },
+  ];
+  const input = { muted: false, displays: [1], displayList: two, presenceShow: true };
+
+  it('explique le clic sur un ecran', () => {
+    assert.match(memesHint(input), /^Clique sur un ecran/);
+  });
+
+  it('dit que la sourdine coupe tout', () => {
+    assert.match(memesHint({ ...input, muted: true }), /^Sourdine active/);
+  });
+
+  it('dit que les ecrans choisis sont debranches', () => {
+    assert.match(memesHint({ ...input, displays: [9] }), /^Aucun ecran choisi/);
+    assert.match(memesHint({ ...input, displays: [9], displayList: [two[0]!] }), /^Aucun ecran choisi/);
+  });
+
+  it('ne propose pas de choisir avec un seul ecran', () => {
+    const alone = { ...input, displays: 'primary' as const, displayList: [two[0]!] };
+    assert.equal(memesHint(alone), "Les memes s'affichent sur ton ecran.");
+    assert.equal(voiceHint(alone), "La colonne s'affiche sur ton ecran.");
+  });
+
+  it('dit pourquoi la colonne ne peut pas changer d ecran', () => {
+    assert.match(voiceHint(input), /Ajoute un ecran dans la page Memes/);
+    assert.match(voiceHint({ ...input, displayList: two.map((d) => ({ ...d, active: true })) }), /^Clique sur l'ecran/);
+    assert.equal(voiceHint({ ...input, presenceShow: false }), 'La colonne est masquee.');
   });
 });
 

@@ -142,7 +142,11 @@ function targetDisplays(): Display[] {
 
 export interface DisplayInfo {
   id: number;
+  /** Numero affiche par `identify()` puis nom de l'ecran. */
   label: string;
+  size: string;
+  /** Place sur le bureau, pour l'apercu des reglages. */
+  bounds: { x: number; y: number; width: number; height: number };
   primary: boolean;
   /** Vrai si l'overlay s'y affiche actuellement. */
   active: boolean;
@@ -154,7 +158,9 @@ export function listDisplays(): DisplayInfo[] {
   const active = new Set(targetDisplays().map((display) => display.id));
   return screen.getAllDisplays().map((display, index) => ({
     id: display.id,
-    label: `${index + 1}. ${display.label || 'Ecran'} (${display.size.width}x${display.size.height})`,
+    label: `${index + 1}. ${display.label || 'Ecran'}`,
+    size: `${display.size.width}x${display.size.height}`,
+    bounds: display.bounds,
     primary: display.id === primaryId,
     active: active.has(display.id),
   }));

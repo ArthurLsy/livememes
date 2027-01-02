@@ -1,8 +1,8 @@
 # Charte LiveMemes
 
 Reference visuelle du client desktop (reglages, tutoriel, overlay, installeurs).
-La maquette d'origine est l'artboard "Refonte - fenetre de reglages" du canvas
-lie dans l'issue #19 ; le reste en decline les memes regles.
+Les reglages et le tutoriel suivent la maquette d'Arthur (#69) ; le reste en
+decline les memes regles.
 
 Les variables vivent dans [`src/renderer/tokens.css`](src/renderer/tokens.css),
 importe par `settings.css` et `overlay.css`. Ne code pas une couleur en dur
@@ -25,10 +25,11 @@ d'icones en noir).
 | Variable | Valeur | Role |
 | --- | --- | --- |
 | `--bg` | `#0D1226` | Fond de fenetre, cadre des memes, texte sur citron |
-| `--surface` | `#161C3A` | Cartes, pastilles |
-| `--surface-2` | `#1F2650` | Vignettes inactives (choix d'ecran) |
-| `--raised` | `#252D5C` | Boutons secondaires, fonds d'icone, barres eteintes |
-| `--track` | `#2A3266` | Rail d'interrupteur eteint |
+| `--surface` | `#161C3A` | Cartes, colonne de gauche des reglages |
+| `--surface-2` | `#1F2650` | Bloc sourdine, ecran actif de l'apercu |
+| `--raised` | `#252D5C` | Boutons secondaires, filets entre les lignes |
+| `--track` | `#2A3266` | Pistes et rails de l'editeur |
+| `--screen-dim` | `#4A5390` | Interrupteur et barres eteints, logo eteint, bord de champ |
 | `--edge` / `--edge-deep` | `#0A0F22` / `#080B1B` | Tranches des elements sombres |
 | `--text` | `#EEF1FF` | Texte principal ("papier") |
 | `--text-2` | `#C5CBF0` | Texte sur vignette, icones eteintes |
@@ -37,6 +38,7 @@ d'icones en noir).
 | `--lime` / `--lime-edge` | `#C8FF3A` / `#86A80E` | Citron : action principale, etat actif, chiffres |
 | `--red` / `--red-edge` | `#FF4D4D` / `#A32A3A` | Rouge live : sourdine, erreur, pastille du logo |
 | `--red-text` / `--red-deep` | `#FF7070` / `#4A1A28` | Texte rouge sur fond sombre, tranche du bouton danger |
+| `--red-soft` | `#33192C` | Fond des bandeaux d'alerte |
 | `--orange` | `#F5A524` | Connexion en cours |
 | `--scrim` | `rgba(13, 18, 38, 0.72)` | Voile sur la partie coupee de la timeline |
 
@@ -44,7 +46,7 @@ Sur fond clair (DMG) : texte `#0D1226`, accent texte `#5B49F0`, cercles `#E0E4FF
 
 Contrastes verifies (WCAG AA = 4,5:1) : texte/fond 16,5 ; secondaire/carte
 6,8 ; citron/carte 14,1 ; nuit/citron 15,7 ; nuit/rouge 5,7 ; rouge texte/fond
-6,9 ; blanc/violet 4,6 ; violet fonce/papier 5,1. Une nouvelle paire de
+6,9 ; texte/bandeau 14,2 ; secondaire/apercu 8,0 ; blanc/violet 4,6 ; violet fonce/papier 5,1. Une nouvelle paire de
 couleurs doit passer 4,5:1, meme pour un petit libelle gris.
 
 ## Typographie
@@ -52,9 +54,8 @@ couleurs doit passer 4,5:1, meme pour un petit libelle gris.
 | Usage | Police | Graisse | Taille |
 | --- | --- | --- | --- |
 | Titres, chiffres, boutons principaux, legende des memes | Unbounded | 700 | 13-24 px (reglages), `clamp()` en vh (overlay) |
-| Texte courant, libelles, boutons secondaires | Figtree | 500-700 | 12,5-14 px |
+| Texte courant, libelles, boutons secondaires | Figtree | 500-700 | 12-15 px |
 | Codes (`/meme`, code d'appairage dans le mock Discord) | monospace systeme | - | 12 px |
-| Etiquettes en capitales (statut, etapes du tutoriel) | Figtree | 700 | 12 px, `letter-spacing: 0.08em` |
 
 Les deux polices sont embarquees (`src/renderer/fonts/`, licence SIL OFL, sous-
 ensemble latin) : la CSP interdit toute police distante. Les SVG charges en
@@ -66,33 +67,50 @@ converti en traces.
 - Rayons : `--r-card` 24 px (cartes, tuiles), `--r-btn` 18 px (gros boutons,
   vignettes), `--r-icon` 14 px, `--r-small` 12 px, `--r-pill` pour les pastilles.
 - Espacement : `--gap` 12 px entre blocs, `--pad-card` 16x18 px dans les cartes,
-  20x24 px autour de la fenetre.
-- Tranches : 3 px (petits boutons), 4 px (vignettes), 5 px (tuiles, gros
-  boutons). Au clic : `translateY(3px)` et la tranche disparait (`.press`).
+  22x26 px autour d'une page de reglages.
+- Tranches : 3 px (petits boutons), 4 px (gros boutons des reglages), 5 px (gros
+  boutons de l'editeur). Au clic, le bouton s'enfonce (`.press`).
 
-## Composants (fenetre de reglages)
+## Fenetre de reglages
 
-- **Bouton** `.btn` : gris releve ; `--lime` pour l'action principale (texte
-  Unbounded nuit), `--accent` pour avancer dans le tutoriel, `--danger` en
-  contour rouge pour delier. Toujours un `<button>`.
-- **Tuile interrupteur** `.tile` : `role="switch"` + `aria-checked`. Eteinte :
-  carte sombre. Allumee : remplie de sa couleur (`--on`, citron par defaut,
-  rouge pour la sourdine, violet pour la croix avec texte blanc), icone et rail
-  passent en nuit. `.tile--row` la met en ligne pour un reglage secondaire.
-- **Vignette de choix** `.screen` : `role="radio"` dans un `radiogroup`, violet
-  quand selectionnee, ecrans dessines en citron.
-- **Pastille** `.pill` : statut (point qui pulse en ligne), bouton Tutoriel.
-- **Egaliseur de volume** `.volume` : `role="slider"`, 10 barres de hauteurs en
-  dents de scie, pilotable au clavier (fleches, Page, Debut/Fin).
-- **Choix d'un raccourci** `.shortcut` : touches en citron (Unbounded), contour
-  violet en pointilles pendant qu'on attend l'appui, erreur en rouge dessous.
-- **Marche a suivre** `.guide` : etapes numerotees en citron (Unbounded),
-  adresses a taper dans un cartouche `<code>` selectionnable, boutons dessous,
-  erreur en rouge au-dessus des etapes.
-- **Notice** `.notice` : bandeau rouge translucide pour un etat a expliquer
-  (deconnexion, appareil revoque).
-- **Avatar** `.avatar` : initiale nuit sur citron, l'avatar Discord par-dessus
-  quand il charge.
+Fenetre fixe de 880x660 px (moins sur un petit ecran, la page defile alors).
+
+- **Colonne de gauche** `.side` (232 px, `--surface`) : logo, bouton citron "Ouvrir
+  l'editeur" avec le raccourci quand il marche, menu, sourdine, compte. Toujours
+  visible : l'etat de l'app se lit sans changer de page.
+- **Menu** `.nav` : quatre pages (Memes, Salon vocal, Editeur, Application), la page
+  ouverte en violet avec `aria-current="page"`. Un **point rouge** `.nav__alert`
+  signale une page ou un reglage allume attend l'utilisateur (`pagesToReview()`), avec
+  un libelle pour les lecteurs d'ecran.
+- **Logo** : violet et citron quand les memes peuvent arriver ; gris, bouche plate et
+  sans pastille hors ligne, non lie ou en sourdine.
+- **Page** `.page` : titre Unbounded 22 px, une phrase dessous, puis des cartes.
+- **Apercu** `.map` : les ecrans a leur vraie place (`screen-map.ts`), sur
+  `--edge-deep`. Chaque ecran est un bouton `aria-pressed`, cercle de violet quand il
+  affiche les memes. Le meme, la croix et la colonne du vocal y suivent les reglages en
+  direct ; une phrase dessous dit quoi faire ou pourquoi rien ne s'affiche.
+- **Carte** `.card` et **ligne** `.row` : 60 px, libelle a gauche, controle a droite,
+  filet `--raised` entre deux lignes. Une ligne interrupteur est un `<button
+  role="switch">` entier, pas seulement le rail.
+- **Interrupteur** `.switch` : rail `--screen-dim` eteint, citron allume, rouge pour la
+  sourdine.
+- **Choix** `.seg` : boutons `aria-pressed` sur fond nuit, le choisi en violet.
+- **Bouton** `.btn` : gris releve ; `--lime` pour l'action principale (texte Unbounded
+  nuit), `--accent` pour avancer, `--danger` en contour rouge. Delier demande un
+  deuxieme clic : le bouton se remplit de rouge et dit "Confirmer" pendant 4 s.
+- **Egaliseur de volume** `.volume` : `role="slider"`, 10 barres de hauteurs en dents de
+  scie, pilotable au clavier (fleches, Page, Debut/Fin).
+- **Choix d'un raccourci** `.shortcut` : touches en citron (Unbounded), contour violet
+  pendant qu'on attend l'appui, erreur en rouge dessous.
+- **Marche a suivre** `.guide` : repliee derriere `.fold`, ouverte quand on vient
+  d'allumer le reglage. Etapes numerotees en citron, adresses dans un cartouche `<code>`
+  selectionnable. Une erreur reste au-dessus, visible meme repliee.
+- **Notice** `.notice` : bandeau `--red-soft` en haut de la page pour un etat a
+  expliquer (deconnexion, appareil revoque).
+- **Tutoriel** : les etapes remplacent le menu (faites en violet, en cours en citron, a
+  venir en gris). Texte sur 540 px au plus, boutons en bas.
+- **Avatar** `.avatar` : initiale nuit sur citron, l'avatar Discord par-dessus quand il
+  charge.
 
 ## Overlay
 
@@ -118,7 +136,7 @@ converti en traces.
 
 - Fenetre redimensionnable (900x640 minimum). Grille : scene et timeline a
   gauche, panneau Texte/Envoi a droite sur toute la hauteur, pied d'actions en
-  bas. `editor.css` reprend les boutons et cartes des reglages.
+  bas. `editor.css` a ses propres boutons et cartes, avec les memes variables.
 - **Scene** : fond `--edge-deep`. Le media garde ses proportions, avec le meme
   lisere nuit et la meme tranche violette que sur l'overlay. Le texte est un
   canvas par-dessus, cadre en pointilles au survol (on le glisse).
@@ -141,12 +159,12 @@ converti en traces.
 
 ## Mouvement et accessibilite
 
-- Focus clavier : contour citron 3 px, decale de 3 px, sur tout element
+- Focus clavier : contour citron 3 px, decale de 2 ou 3 px, sur tout element
   focusable.
-- Toute animation en boucle (point de statut, egaliseur du logo) s'arrete avec
-  `prefers-reduced-motion: reduce`.
+- Pas d'animation en boucle dans les reglages. Partout, les mouvements s'arretent
+  avec `prefers-reduced-motion: reduce`.
 - Pas d'information portee par la couleur seule : chaque etat a aussi un texte
-  (statut, sous-titres des tuiles, "A jour").
+  (statut, "Memes coupes", "A jour").
 
 ## Ton des textes
 

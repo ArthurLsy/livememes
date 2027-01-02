@@ -4,11 +4,18 @@ import { readShortcut, shortcutLabel } from './shortcut.ts';
 import {
   levelFromKey,
   levelFromPointer,
+  memesHint,
+  PAGES,
+  pagesToReview,
   statusView,
   VOLUME_BAR_HEIGHTS,
   VOLUME_STEPS,
+  voiceHint,
   volumeLevel,
+  type Page,
 } from './settings-view.ts';
+import { columnScreen, toggleScreen } from './screen-map.ts';
+import { createScreens, type DisplayView, type MapState } from './screens-view.ts';
 
 interface AppState {
   serverUrl: string;
@@ -17,7 +24,7 @@ interface AppState {
   volume: number;
   muted: boolean;
   displays: 'primary' | 'all' | number[];
-  displayList: { id: number; label: string; primary: boolean; active: boolean }[];
+  displayList: DisplayView[];
   launchAtLogin: boolean;
   closeButton: boolean;
   topLeft: boolean;
@@ -72,14 +79,61 @@ declare global {
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
+const main = $<HTMLElement>('main');
 const tutorial = $<HTMLElement>('tutorial');
-const linkedCard = $<HTMLElement>('linkedCard');
-const dot = $<HTMLElement>('dot');
-const statusText = $<HTMLElement>('statusText');
 const pairError = $<HTMLElement>('pairError');
 const codeInput = $<HTMLInputElement>('code');
 const pairButton = $<HTMLButtonElement>('pairButton');
-const tutorialButton = $<HTMLButtonElement>('tutorialButton');
+
+function setChecked(id: string, on: boolean): void {
+  $<HTMLButtonElement>(id).setAttribute('aria-checked', String(on));
+}
+
+/** Groupe de boutons dont un seul est choisi, ex. Gauche / Droite. */
+function setPressed(selector: string, isOn: (choice: HTMLButtonElement) => boolean): void {
+  for (const choice of document.querySelectorAll<HTMLButtonElement>(selector)) {
+    choice.setAttribute('aria-pressed', String(isOn(choice)));
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pages                                                                      */
+/* -------------------------------------------------------------------------- */
+
+let page: Page = 'memes';
+
+const navItems = new Map(
+  PAGES.map((name) => [name, document.querySelector<HTMLButtonElement>(`[data-nav="${name}"]`)!] as const),
+);
+
+for (const [name, item] of navItems) {
+  item.addEventListener('click', () => {
+    page = name;
+    // On quitte la page : rien ne doit y rester en attente.
+    void setRecording(false);
+    armUnlink(false);
+    main.scrollTop = 0;
+    renderPages();
+  });
+}
+
+function renderPages(): void {
+  for (const pane of document.querySelectorAll<HTMLElement>('.page')) {
+    pane.hidden = step !== null || !lastState?.linked || pane.dataset.page !== page;
+  }
+  for (const [name, item] of navItems) {
+    if (name === page) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+}
+
+/** Points rouges du menu. Pendant le choix d'un raccourci, rien n'est encore a signaler. */
+function renderAlerts(state: AppState): void {
+  const review = pagesToReview({ ...state, editorShortcutOn: state.editorShortcutOn && !recording });
+  for (const [name, item] of navItems) {
+    item.querySelector<HTMLElement>('.nav__alert')!.hidden = !review.includes(name);
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /* Tutoriel                                                                   */
@@ -95,11 +149,12 @@ let reopened = false;
 const backButton = $<HTMLButtonElement>('backButton');
 const nextButton = $<HTMLButtonElement>('nextButton');
 
-$<HTMLElement>('stepDots').replaceChildren(...STEPS.map(() => document.createElement('span')));
-
 function showStep(next: Step | null): void {
   step = next;
+  main.scrollTop = 0;
   if (lastState) apply(lastState);
+  // "Suivant" disparait a cette etape : le clavier continue dans le champ.
+  if (step === 'code' && !lastState?.linked) codeInput.focus();
 }
 
 function renderTutorial(state: AppState): void {
@@ -109,9 +164,12 @@ function renderTutorial(state: AppState): void {
   for (const pane of document.querySelectorAll<HTMLElement>('.step')) {
     pane.hidden = pane.dataset.step !== step;
   }
-  [...$<HTMLElement>('stepDots').children].forEach((dot, i) => {
-    dot.className = i === index ? 'current' : i < index ? 'past' : '';
-  });
+  for (const item of document.querySelectorAll<HTMLElement>('[data-step-item]')) {
+    const position = STEPS.indexOf(item.dataset.stepItem as Step);
+    item.classList.toggle('is-past', position < index);
+    if (position === index) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  }
 
   // Deconnexion imposee par le serveur : on dit pourquoi on revient ici.
   const notice = $<HTMLElement>('revokedNotice');
@@ -126,8 +184,9 @@ function renderTutorial(state: AppState): void {
     showAvatar('doneAvatar', 'doneInitial', state.user);
   }
 
-  // Juste apres l'appairage, pas de retour vers les etapes qui y menent.
-  backButton.hidden = index === 0 || (step === 'done' && !reopened);
+  // La maquette n'a pas de retour vers la bienvenue, ni vers l'appairage juste apres.
+  backButton.hidden = index === 0 || (!reopened && (step === 'discord' || step === 'done'));
+  $<HTMLButtonElement>('closeTutorial').hidden = !reopened;
   // A l'etape du code, c'est "Connecter" qui fait avancer.
   nextButton.hidden = step === 'code' && !state.linked;
   nextButton.textContent = step === 'tips' ? 'Terminer' : step === 'welcome' ? 'Commencer' : 'Suivant';
@@ -140,37 +199,50 @@ backButton.addEventListener('click', () => {
 
 nextButton.addEventListener('click', () => {
   if (step === null) return;
-  if (step === 'tips') {
-    reopened = false;
-    showStep(null);
-    return;
-  }
+  if (step === 'tips') return closeTutorial();
   showStep(STEPS[STEPS.indexOf(step) + 1] ?? null);
 });
+
+function closeTutorial(): void {
+  const target = reopened ? $<HTMLButtonElement>('tutorialButton') : navItems.get(page);
+  reopened = false;
+  showStep(null);
+  // Le bouton clique vient de disparaitre : le clavier reprend dans les reglages.
+  target?.focus();
+}
+
+$<HTMLButtonElement>('closeTutorial').addEventListener('click', closeTutorial);
 
 $<HTMLButtonElement>('testButton').addEventListener('click', () => {
   void window.livememes.preview();
 });
 
-tutorialButton.addEventListener('click', () => {
+$<HTMLButtonElement>('tutorialButton').addEventListener('click', () => {
   reopened = true;
   showStep('welcome');
 });
+
+/* -------------------------------------------------------------------------- */
+/* Mises a jour                                                               */
+/* -------------------------------------------------------------------------- */
 
 let updateState: AppState['updater']['update']['state'] = 'idle';
 
 function applyUpdater({ mode, currentVersion, update }: AppState['updater']): void {
   updateState = update.state;
-  const card = $<HTMLElement>('updateCard');
   const text = $<HTMLElement>('updateText');
   const button = $<HTMLButtonElement>('updateButton');
-  const line = $<HTMLElement>('updateState');
-  line.className = `update__state${update.state === 'upToDate' ? ' is-ok' : update.state === 'error' ? ' is-error' : ''}`;
+  const shortcut = $<HTMLButtonElement>('tutorialUpdate');
+  const note = $<HTMLElement>('tutorialUpdateText');
 
-  card.hidden = mode === 'disabled';
+  $<HTMLElement>('updateRow').hidden = mode === 'disabled';
+  shortcut.hidden = true;
+  note.hidden = true;
   if (mode === 'disabled') return;
 
   $<HTMLElement>('appVersion').textContent = `Version ${currentVersion}`;
+  text.classList.toggle('is-ok', ['upToDate', 'available', 'ready'].includes(update.state));
+  text.classList.toggle('is-error', update.state === 'error');
   button.hidden = false;
   button.disabled = false;
   button.textContent = 'Rechercher';
@@ -180,7 +252,7 @@ function applyUpdater({ mode, currentVersion, update }: AppState['updater']): vo
       text.textContent = mode === 'auto' ? 'Mises a jour automatiques' : 'Mises a jour a installer a la main';
       break;
     case 'checking':
-      text.textContent = 'Recherche en cours…';
+      text.textContent = 'Recherche en cours...';
       button.disabled = true;
       break;
     case 'upToDate':
@@ -189,110 +261,134 @@ function applyUpdater({ mode, currentVersion, update }: AppState['updater']): vo
     case 'available':
       text.textContent = `Version ${update.version} disponible`;
       button.textContent = 'Telecharger';
+      shortcut.hidden = false;
+      shortcut.textContent = `Telecharger la ${update.version}`;
       break;
     case 'downloading':
       text.textContent = `Telechargement de la ${update.version} : ${update.percent} %`;
       button.hidden = true;
+      note.hidden = false;
       break;
     case 'ready':
       text.textContent = `Version ${update.version} prete`;
       button.textContent = 'Redemarrer';
+      shortcut.hidden = false;
+      shortcut.textContent = `Installer la ${update.version}`;
       break;
     case 'error':
       text.textContent = update.message;
+      note.hidden = false;
+      shortcut.hidden = false;
+      shortcut.textContent = 'Rechercher une mise a jour';
       break;
   }
+  note.textContent = text.textContent;
+  note.classList.toggle('is-error', update.state === 'error');
 }
+
+/* -------------------------------------------------------------------------- */
+/* Ecrans                                                                     */
+/* -------------------------------------------------------------------------- */
 
 /** Derniere liste choisie, conservee si on repasse par "principal" ou "tous". */
 let customDisplays: number[] = [];
-const screenChoices = [...document.querySelectorAll<HTMLButtonElement>('.screen')];
-let lastDisplayList: AppState['displayList'] = [];
 
-function applyDisplays({ displays, displayList }: AppState): void {
-  const mode = Array.isArray(displays) ? 'custom' : displays;
-  if (Array.isArray(displays)) customDisplays = displays;
-  lastDisplayList = displayList;
+const renderMemesMap = createScreens($<HTMLElement>('memesMap'), (id) => {
+  if (!lastState) return;
+  const displays = toggleScreen(lastState.displays, lastState.displayList, id);
+  if (displays) void window.livememes.setSettings({ displays });
+  else if (lastState.displayList.length > 1) tellLastScreen();
+});
 
-  for (const choice of screenChoices) {
-    choice.setAttribute('aria-checked', String(choice.dataset.mode === mode));
-  }
+const renderVoiceMap = createScreens($<HTMLElement>('voiceMap'), (id) => {
+  void window.livememes.setSettings({ presenceDisplay: id });
+});
 
-  const list = $<HTMLElement>('displayList');
-  list.hidden = mode !== 'custom';
-  list.replaceChildren(
-    ...displayList.map((display) => {
-      const label = document.createElement('label');
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.value = String(display.id);
-      box.checked = Array.isArray(displays) && displays.includes(display.id);
-      label.append(box, ` ${display.label}${display.primary ? ' — principal' : ''}`);
-      return label;
-    }),
-  );
+let lastScreenTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Choix fait sur des ecrans aujourd'hui debranches : on le dit plutot que
-  // d'afficher une liste vide de coches.
-  const hint = $<HTMLElement>('displayHint');
-  const connected = Array.isArray(displays) && displays.some((id) => displayList.some((d) => d.id === id));
-  hint.hidden = mode !== 'custom' || connected;
-  hint.textContent = 'Aucun ecran choisi parmi ceux branches : affichage sur l\'ecran principal.';
+/** Clic sur le seul ecran actif : sans un mot, on croirait le bouton casse. */
+function tellLastScreen(): void {
+  $<HTMLElement>('memesHint').textContent = 'Il faut garder au moins un ecran pour les memes.';
+  clearTimeout(lastScreenTimer);
+  lastScreenTimer = setTimeout(() => lastState && applyScreens(lastState), 2500);
 }
 
-/** Colonne du vocal : options visibles seulement quand elle est activee. */
-function applyPresence(state: AppState): void {
-  $<HTMLButtonElement>('presenceShow').setAttribute('aria-checked', String(state.presenceShow));
-  $<HTMLElement>('presenceOptions').hidden = !state.presenceShow;
+function applyScreens(state: AppState): void {
+  const { displays, displayList } = state;
+  if (Array.isArray(displays)) customDisplays = displays;
+  const mode = Array.isArray(displays) ? 'custom' : displays;
+  setPressed('[data-mode]', (choice) => choice.dataset.mode === mode);
+  setPressed('[data-top-left]', (choice) => choice.dataset.topLeft === String(state.topLeft));
+  setPressed('[data-presence-side]', (choice) => choice.dataset.presenceSide === state.presenceSide);
+  setPressed('[data-presence-size]', (choice) => choice.dataset.presenceSize === state.presenceSize);
 
-  for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-presence-side]')) {
-    choice.setAttribute('aria-checked', String(choice.dataset.presenceSide === state.presenceSide));
-  }
-  for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-presence-size]')) {
-    choice.setAttribute('aria-checked', String(choice.dataset.presenceSize === state.presenceSize));
-  }
+  const target = columnScreen(displayList, state.presenceDisplay);
+  const shared = {
+    screens: displayList,
+    topLeft: state.topLeft,
+    meme: !state.muted,
+    closeCross: state.closeButton && state.closeSupported,
+    column: state.presenceShow ? { screen: target, side: state.presenceSide, size: state.presenceSize } : null,
+  } satisfies Partial<MapState>;
 
-  // Seuls les ecrans qui affichent des memes peuvent porter la colonne ; le
-  // choix n'a d'interet qu'a partir de deux.
-  const active = state.displayList.filter((display) => display.active);
-  $<HTMLElement>('presenceDisplayRow').hidden = active.length < 2;
-  const current =
-    active.find((display) => display.id === state.presenceDisplay) ??
-    active.find((display) => display.primary) ??
-    active[0];
-  $<HTMLElement>('presenceDisplays').replaceChildren(
-    ...active.map((display) => {
-      const choice = document.createElement('button');
-      choice.type = 'button';
-      choice.className = 'choice press';
-      choice.setAttribute('role', 'radio');
-      choice.setAttribute('aria-checked', String(display.id === current?.id));
-      // Le libelle commence par le numero affiche par "Identifier".
-      choice.textContent = `Ecran ${display.label.split('.')[0]}${display.primary ? ' (principal)' : ''}`;
-      choice.title = display.label;
-      choice.addEventListener('click', () => void window.livememes.setSettings({ presenceDisplay: display.id }));
-      return choice;
-    }),
-  );
+  renderMemesMap({ ...shared, isPressed: (screen) => screen.active, isDisabled: () => false });
+  renderVoiceMap({
+    ...shared,
+    isPressed: (screen) => screen.id === target,
+    isDisabled: (screen) => !screen.active || !state.presenceShow,
+  });
+
+  clearTimeout(lastScreenTimer);
+  $<HTMLElement>('memesHint').textContent = memesHint(state);
+  $<HTMLElement>('voiceHint').textContent = voiceHint(state);
+
+  for (const row of document.querySelectorAll<HTMLElement>('[data-needs-column]')) {
+    row.classList.toggle('is-dim', !state.presenceShow);
+    for (const button of row.querySelectorAll('button')) button.disabled = !state.presenceShow;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Etat recu du main                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Vrai entre une coupure et le retour en ligne : le bandeau reste pendant les essais. */
+let recovering = false;
+
+function applyStatus(state: AppState): void {
+  const status = statusView(state);
+  for (const line of document.querySelectorAll<HTMLElement>('.status')) {
+    line.querySelector('.dot')!.className = `dot is-${status.cls}`;
+    line.querySelector('.status__text')!.textContent = status.label;
+  }
+  // Le logo vit quand les memes peuvent arriver.
+  $<HTMLElement>('logo').classList.toggle('is-live', status.cls === 'online');
+
+  if (status.cls === 'online' || !state.linked) recovering = false;
+  else if (status.detail !== null) recovering = true;
+  const detail = status.detail ?? (recovering && state.status === 'connecting' ? 'Reconnexion en cours...' : null);
+  const notice = $<HTMLElement>('statusDetail');
+  notice.hidden = detail === null;
+  notice.textContent = detail ?? '';
 }
 
 function apply(state: AppState): void {
   lastState = state;
   step = nextStep(step, wasLinked, state);
-  if (!state.linked) reopened = false;
+  if (!state.linked) {
+    reopened = false;
+    page = 'memes';
+    armUnlink(false);
+    // Sinon le champ du code ignorerait les touches.
+    void setRecording(false);
+  }
   applyUpdater(state.updater);
-
-  const status = statusView(state);
-  // Prefixe is- : .error est deja pris par le message d'erreur d'appairage.
-  dot.className = `dot is-${status.cls}`;
-  statusText.textContent = status.label;
-  const detail = $<HTMLElement>('statusDetail');
-  detail.hidden = status.detail === null;
-  detail.textContent = status.detail ?? '';
+  applyStatus(state);
 
   tutorial.hidden = step === null;
-  linkedCard.hidden = step !== null || !state.linked;
-  tutorialButton.hidden = linkedCard.hidden;
+  $<HTMLElement>('tutorialSide').hidden = step === null;
+  $<HTMLElement>('settingsSide').hidden = step !== null || !state.linked;
+  renderPages();
   renderTutorial(state);
   wasLinked = state.linked;
 
@@ -302,15 +398,13 @@ function apply(state: AppState): void {
   $<HTMLElement>('serverLabel').textContent = state.serverUrl;
   if (state.user) showAvatar('avatar', 'initial', state.user);
 
-  $<HTMLElement>('hero').classList.toggle('is-muted', state.muted);
-  $<HTMLButtonElement>('muted').setAttribute('aria-checked', String(state.muted));
-  $<HTMLButtonElement>('launchAtLogin').setAttribute('aria-checked', String(state.launchAtLogin));
-  const closeButton = $<HTMLButtonElement>('closeButton');
-  closeButton.hidden = !state.closeSupported;
-  closeButton.setAttribute('aria-checked', String(state.closeButton));
-  $<HTMLButtonElement>('topLeft').setAttribute('aria-checked', String(state.topLeft));
-  applyDisplays(state);
-  applyPresence(state);
+  setChecked('muted', state.muted);
+  $<HTMLElement>('mutedText').textContent = state.muted ? 'Memes coupes' : 'Memes actifs';
+  setChecked('launchAtLogin', state.launchAtLogin);
+  setChecked('closeButton', state.closeButton);
+  $<HTMLButtonElement>('closeButton').hidden = !state.closeSupported;
+  setChecked('presenceShow', state.presenceShow);
+  applyScreens(state);
   applyShortcut(state);
   applyExtension(state);
   if (!draggingVolume) renderVolume(volumeLevel(state.volume));
@@ -413,7 +507,7 @@ async function submitPair(): Promise<void> {
   const { code } = check;
 
   pairButton.disabled = true;
-  pairButton.textContent = 'Connexion…';
+  pairButton.textContent = 'Connexion...';
   pairError.hidden = true;
 
   const result = await window.livememes.pair(code);
@@ -433,9 +527,9 @@ $<HTMLButtonElement>('muted').addEventListener('click', () => {
   void window.livememes.setSettings({ muted: !lastState?.muted });
 });
 
-for (const choice of screenChoices) {
+for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
   choice.addEventListener('click', () => {
-    if (choice.getAttribute('aria-checked') === 'true') return;
+    if (!lastState || choice.getAttribute('aria-pressed') === 'true') return;
     const mode = choice.dataset.mode;
     void window.livememes.setSettings({
       // Premiere selection : on part des ecrans utilises en ce moment.
@@ -444,17 +538,10 @@ for (const choice of screenChoices) {
           ? mode
           : customDisplays.length > 0
             ? customDisplays
-            : lastDisplayList.filter((display) => display.active).map((display) => display.id),
+            : lastState.displayList.filter((display) => display.active).map((display) => display.id),
     });
   });
 }
-
-$<HTMLElement>('displayList').addEventListener('change', () => {
-  const ids = [...document.querySelectorAll<HTMLInputElement>('#displayList input:checked')].map((box) =>
-    Number(box.value),
-  );
-  void window.livememes.setSettings({ displays: ids });
-});
 
 $<HTMLButtonElement>('identifyButton').addEventListener('click', () => {
   void window.livememes.identifyDisplays();
@@ -464,9 +551,9 @@ $<HTMLButtonElement>('launchAtLogin').addEventListener('click', () => {
   void window.livememes.setSettings({ launchAtLogin: !lastState?.launchAtLogin });
 });
 
-$<HTMLButtonElement>('topLeft').addEventListener('click', () => {
-  void window.livememes.setSettings({ topLeft: !lastState?.topLeft });
-});
+for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-top-left]')) {
+  choice.addEventListener('click', () => void window.livememes.setSettings({ topLeft: choice.dataset.topLeft === 'true' }));
+}
 
 $<HTMLButtonElement>('presenceShow').addEventListener('click', () => {
   void window.livememes.setSettings({ presenceShow: !lastState?.presenceShow });
@@ -497,11 +584,13 @@ let partialKeys = '';
 let shortcutRefusal: string | null = null;
 
 function applyShortcut(state: AppState): void {
-  $<HTMLButtonElement>('editorShortcutOn').setAttribute('aria-checked', String(state.editorShortcutOn));
+  setChecked('editorShortcutOn', state.editorShortcutOn);
   $<HTMLElement>('shortcutOptions').hidden = !state.editorShortcutOn;
 
   const chosen = state.editorShortcut;
   const label = chosen ? shortcutLabel(chosen, state.platform) : null;
+  renderEditorButton(state.editorShortcutOn && state.editorShortcutActive ? label : null);
+  renderAlerts(state);
   shortcutKeys.classList.toggle('is-recording', recording);
   shortcutKeys.classList.toggle('is-set', !recording && label !== null);
   if (recording) shortcutKeys.textContent = partialKeys ? `${partialKeys} + ...` : 'Appuie sur les touches...';
@@ -518,6 +607,19 @@ function applyShortcut(state: AppState): void {
   const line = $<HTMLElement>('shortcutError');
   line.hidden = error === null;
   line.textContent = error ?? '';
+}
+
+/** Rappel du raccourci sur le bouton, seulement s'il marche. */
+function renderEditorButton(label: string | null): void {
+  const keys = $<HTMLElement>('editorKeys');
+  // Pendant le choix, le main coupe le raccourci : le bouton ne bouge pas pour autant.
+  if (recording) return;
+  keys.hidden = label === null;
+  keys.textContent = label ?? '';
+  const button = $<HTMLButtonElement>('editorButton').classList;
+  button.toggle('has-keys', label !== null);
+  // Trop long pour tenir a droite du libelle : il passe dessous, centre.
+  button.toggle('has-long-keys', (label?.length ?? 0) > 8);
 }
 
 async function setRecording(on: boolean): Promise<void> {
@@ -598,8 +700,17 @@ const EXTENSION_ERRORS: Partial<Record<AppState['extensionState'], string>> = {
 
 let folderError: string | null = null;
 
+const guideButton = $<HTMLButtonElement>('guideButton');
+
+function showGuide(on: boolean): void {
+  guideButton.setAttribute('aria-expanded', String(on));
+  $<HTMLElement>('guide').hidden = !on;
+}
+
+guideButton.addEventListener('click', () => showGuide(guideButton.getAttribute('aria-expanded') !== 'true'));
+
 function applyExtension(state: AppState): void {
-  $<HTMLButtonElement>('browserExtension').setAttribute('aria-checked', String(state.browserExtension));
+  setChecked('browserExtension', state.browserExtension);
   $<HTMLElement>('extensionOptions').hidden = !state.browserExtension;
   $<HTMLButtonElement>('extensionFolder').title = state.extensionFolder;
 
@@ -612,6 +723,8 @@ function applyExtension(state: AppState): void {
 $<HTMLButtonElement>('browserExtension').addEventListener('click', async () => {
   const on = !lastState?.browserExtension;
   folderError = null;
+  // Premier geste apres l'allumage : l'installer dans le navigateur.
+  showGuide(on);
   await window.livememes.setSettings({ browserExtension: on });
   if (on) $<HTMLElement>('extensionOptions').scrollIntoView({ block: 'nearest' });
 });
@@ -643,18 +756,45 @@ $<HTMLButtonElement>('previewButton').addEventListener('click', () => {
   void window.livememes.preview();
   // Retour visuel : le meme part sur l'overlay, pas dans cette fenetre.
   const label = $<HTMLElement>('previewLabel');
-  label.textContent = 'Envoye !';
+  label.textContent = lastState?.muted ? 'Sourdine active' : 'Envoye !';
   clearTimeout(previewTimer);
-  previewTimer = setTimeout(() => (label.textContent = 'Apercu'), 1600);
+  previewTimer = setTimeout(() => (label.textContent = 'Tester'), 1600);
 });
 
-$<HTMLButtonElement>('updateButton').addEventListener('click', () => {
-  if (updateState === 'available' || updateState === 'ready') void window.livememes.applyUpdate();
-  else void window.livememes.checkUpdate();
+for (const id of ['updateButton', 'tutorialUpdate']) {
+  $<HTMLButtonElement>(id).addEventListener('click', () => {
+    if (updateState === 'available' || updateState === 'ready') void window.livememes.applyUpdate();
+    else void window.livememes.checkUpdate();
+  });
+}
+
+/* Delier demande une confirmation : un deuxieme clic, sur le meme bouton. */
+const unlinkButton = $<HTMLButtonElement>('unlinkButton');
+const ARMED_MS = 4000;
+/** Un double-clic ne vaut pas confirmation. */
+const DOUBLE_CLICK_MS = 500;
+let armedAt = 0;
+let armedTimer: ReturnType<typeof setTimeout> | undefined;
+
+function armUnlink(on: boolean): void {
+  clearTimeout(armedTimer);
+  unlinkButton.classList.toggle('is-armed', on);
+  unlinkButton.textContent = on ? 'Confirmer' : 'Delier';
+  if (!on) return;
+  armedAt = performance.now();
+  armedTimer = setTimeout(() => armUnlink(false), ARMED_MS);
+}
+
+// Entree gardee enfoncee repete le clic : seul le premier appui compte.
+unlinkButton.addEventListener('keydown', (event) => {
+  if (event.repeat) event.preventDefault();
 });
 
-$<HTMLButtonElement>('unlinkButton').addEventListener('click', () => {
-  void window.livememes.unlink();
+unlinkButton.addEventListener('click', () => {
+  const confirmed = unlinkButton.classList.contains('is-armed');
+  if (confirmed && performance.now() - armedAt < DOUBLE_CLICK_MS) return;
+  armUnlink(!confirmed);
+  if (confirmed) void window.livememes.unlink();
 });
 
 window.livememes.onState(apply);
