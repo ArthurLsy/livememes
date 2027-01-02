@@ -7,7 +7,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2ZXsv2k7SYYWqqd0mn7lcGW8MdcFEvy6cK1SL0LYGgfgnzQ3U3MCjoQnzID8AbKtnuk2R37CqnFuei4LJtUErCCWrHvgE8V3ejPObB1p+A7+HtPTElePobxcg6bmReLWBS/4pRMNxdF4ClU6xfaTqUGVyIVyzwxbvHRiKXz2MpM95TmiUC7nszZf9QBly+LGD5vgi02dzJFNUZoeqLllQWRj4SVFaVsoz1Ojq+WI8CHzeiCzU26uXLG99UGWQfxaHI2j6IaAOgmNg8oAzGEprVjvJmBjll8sm/ZQyZjhVEWbDFX6wVXwyCiLayF2OADDJDoKzmt7MnAfcwiJPJ1fAwIDAQAB",
   "permissions": ["contextMenus", "scripting"],
   "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js", "type": "module" },
+  "background": { "service_worker": "worker-1.1.0.js", "type": "module" },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],

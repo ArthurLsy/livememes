@@ -206,7 +206,9 @@ dependance, livree dans l'app puis chargee a la main par l'utilisateur.
   casse. Garder le filtre sur l'identifiant de la video, sinon on prend celle d'un autre tweet.
 - `key` du manifest fige l'identifiant, que l'app exige dans l'en-tete `Origin` : c'est ce
   qui empeche une page web de piloter l'app. Ne jamais changer l'un sans l'autre.
-- Toute modification de l'extension monte `version` dans son manifest et son `package.json`.
+- Toute modification de l'extension monte `version` dans son manifest et son `package.json`,
+  et renomme `worker-X.Y.Z.js` (point d'entree) pareil : sinon le navigateur garde l'ancien
+  code apres la mise a jour.
 
 **Protocole** (`packages/shared/src/index.ts`) — source unique de verite pour les
 messages WS et le payload d'appairage. Toute evolution incompatible doit bouger

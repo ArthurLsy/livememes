@@ -70,6 +70,24 @@ test('garde les fichiers de la video cliquee, pas ceux des tweets voisins', () =
   assert.deepEqual(findVideoFiles('blob:https://x.com/1').sort(), [file(1, '1280x720'), file(1, '640x360')]);
 });
 
+test('trouve les autres tailles, rangees loin dans les donnees', () => {
+  const nest = (value, depth) => (depth ? { in: nest(value, depth - 1) } : value);
+  const sizes = [file(1, '1280x720'), file(1, '640x360')];
+  for (const poster of [thumb(1), 'https://pbs.twimg.com/media/Ha.jpg']) {
+    page({ currentSrc: 'blob:https://x.com/1', poster }, [
+      { memoizedProps: { progressiveSrc: file(1, '1920x1080'), ...nest({ variants: sizes, autre: file(2, '640x360') }, 10) } },
+    ]);
+    assert.deepEqual(findVideoFiles('blob:https://x.com/1'), [file(1, '1920x1080'), ...sizes]);
+  }
+  // Meme donnee croisee trop loin en bas, puis de plus pres en remontant.
+  const shared = nest(sizes, 3);
+  page({ currentSrc: 'blob:https://x.com/1', poster: 'https://pbs.twimg.com/media/Ha.jpg' }, [
+    { memoizedProps: nest(shared, 7) },
+    { memoizedProps: { progressiveSrc: file(1, '1920x1080'), shared } },
+  ]);
+  assert.deepEqual(findVideoFiles('blob:https://x.com/1').length, 3);
+});
+
 test('part du fichier le plus proche quand l image d attente est au choix de l auteur', () => {
   page({ currentSrc: 'blob:https://x.com/1', poster: 'https://pbs.twimg.com/media/Ha.jpg' }, [
     { memoizedProps: { progressiveSrc: file(7, '640x360') } },
